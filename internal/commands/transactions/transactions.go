@@ -123,9 +123,10 @@ func NewCommand() *cli.Command {
 						Usage:   "Merchant code that owns the transaction. Falls back to context.",
 						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
 					},
-					&cli.StringFlag{
-						Name:  "amount",
-						Usage: "Optional partial refund amount in major units.",
+					&cli.IntFlag{
+						Name:   "amount",
+						Usage:  "Optional partial refund amount in minor units (for example, 500 for EUR 5.00).",
+						Config: cli.IntegerConfig{Base: 10},
 					},
 				},
 			}),
@@ -214,11 +215,11 @@ func refundTransaction(ctx context.Context, cmd *cli.Command) error {
 
 	body := sumup.TransactionsRefundParams{}
 	if cmd.IsSet("amount") {
-		value, err := currency.ParseMajorUnits32(cmd.String("amount"))
-		if err != nil {
-			return err
+		amount := cmd.Int("amount")
+		if amount <= 0 {
+			return fmt.Errorf("--amount must be positive")
 		}
-		body.Amount = &value
+		body.Amount = &amount
 	}
 
 	if _, err := appCtx.Client.Transactions.Refund(ctx, merchantCode, transactionID, body); err != nil {

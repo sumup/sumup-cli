@@ -17,7 +17,7 @@ import (
 	"github.com/sumup/sumup-cli/internal/app"
 )
 
-const saleJSON = `{"id":"sale_123","name":"Coffee","state":"CLOSED","currency":"EUR","closed_at":"2026-11-01T10:00:00Z","price":{"gross_amount":{"value":925,"currency":"EUR"}},"items":[{"id":"line_1","name":"Cappuccino","quantity":2}],"payments":[{"reference":"TX123","method":"card","amount":975,"status":"SUCCESSFUL"}]}`
+const saleJSON = `{"id":"sale_123","name":"Coffee","state":"CLOSED","currency":{"code":"EUR","scale":2},"closed_at":"2026-11-01T10:00:00Z","price":{"gross_amount":925},"items":[{"id":"line_1","name":"Cappuccino","quantity":2}],"payments":[{"reference":"TX123","method":"card","amount":975,"status":"SUCCESSFUL"}]}`
 
 func TestListSales(t *testing.T) {
 	cmd, out := testCommand(t, false, func(r *http.Request) *http.Response {
