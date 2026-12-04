@@ -18,23 +18,18 @@ func TestRefundAmount(t *testing.T) {
 	for _, test := range []struct {
 		name     string
 		flags    []string
-		currency string
 		wantBody string
 	}{
-		{name: "major units", flags: []string{"--amount", "10.10"}, currency: "EUR", wantBody: `{"amount":1010}`},
-		{name: "zero decimal currency", flags: []string{"--amount", "4251"}, currency: "COP", wantBody: `{"amount":4251}`},
-		{name: "minor units", flags: []string{"--amount-minor", "1010"}, wantBody: `{"amount":1010}`},
+		{name: "partial refund", flags: []string{"--amount", "0500"}, wantBody: `{"amount":500}`},
 		{name: "full refund", wantBody: `{}`},
+		{name: "rejects fractional amount", flags: []string{"--amount", "5.00"}},
+		{name: "rejects zero", flags: []string{"--amount", "0"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			var methods []string
+			var requests int
 			transport := refundTransport(func(r *http.Request) (*http.Response, error) {
-				methods = append(methods, r.Method)
-				if r.Method == http.MethodGet {
-					assert.Equal(t, "/v2.1/merchants/M123/transactions", r.URL.Path)
-					assert.Equal(t, "txn", r.URL.Query().Get("id"))
-					return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"currency":"` + test.currency + `"}`))}, nil
-				}
+				requests++
+				assert.Equal(t, http.MethodPost, r.Method)
 				assert.Equal(t, "/v1.0/merchants/M123/payments/txn/refunds", r.URL.Path)
 				body, err := io.ReadAll(r.Body)
 				require.NoError(t, err)
@@ -47,12 +42,14 @@ func TestRefundAmount(t *testing.T) {
 				StatusOutput: io.Discard,
 			}}
 			args := append([]string{"transactions", "refund", "--merchant-code", "M123"}, test.flags...)
-			require.NoError(t, cmd.Run(t.Context(), append(args, "txn")))
-			if test.currency != "" {
-				assert.Equal(t, []string{http.MethodGet, http.MethodPost}, methods)
-			} else {
-				assert.Equal(t, []string{http.MethodPost}, methods)
+			err := cmd.Run(t.Context(), append(args, "txn"))
+			if test.wantBody == "" {
+				require.Error(t, err)
+				assert.Zero(t, requests)
+				return
 			}
+			require.NoError(t, err)
+			assert.Equal(t, 1, requests)
 		})
 	}
 }
