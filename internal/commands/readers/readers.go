@@ -313,8 +313,8 @@ func addReader(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 	body := sumup.ReadersCreateParams{
-		PairingCode: sumup.ReaderPairingCode(cmd.String("pairing-code")),
-		Name:        sumup.ReaderName(cmd.String("name")),
+		PairingCode: cmd.String("pairing-code"),
+		Name:        cmd.String("name"),
 	}
 
 	reader, err := appCtx.Client.Readers.Create(ctx, merchantCode, body)
@@ -353,7 +353,7 @@ func deleteReader(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	err = appCtx.Client.Readers.Delete(ctx, merchantCode, sumup.ReaderID(readerID))
+	err = appCtx.Client.Readers.Delete(ctx, merchantCode, readerID)
 	if err != nil {
 		return fmt.Errorf("delete reader: %w", err)
 	}
@@ -492,7 +492,7 @@ func goReaderCheckout(ctx context.Context, cmd *cli.Command) error {
 		body.Affiliate = affiliate
 	}
 
-	response, err := appCtx.Client.Readers.CreateGoCheckout(ctx, merchantCode, sumup.ReaderID(readerID), body)
+	response, err := appCtx.Client.Readers.CreateGoCheckout(ctx, merchantCode, readerID, body)
 	if err != nil {
 		return fmt.Errorf("trigger go reader checkout: %w", err)
 	}
@@ -606,7 +606,7 @@ func getReader(ctx context.Context, cmd *cli.Command) error {
 		params.IfModifiedSince = &value
 	}
 
-	reader, err := appCtx.Client.Readers.Get(ctx, merchantCode, sumup.ReaderID(readerID), params)
+	reader, err := appCtx.Client.Readers.Get(ctx, merchantCode, readerID, params)
 	if err != nil {
 		return fmt.Errorf("get reader: %w", err)
 	}
@@ -632,9 +632,8 @@ func updateReader(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	name := sumup.ReaderName(cmd.String("name"))
-	body := sumup.ReadersUpdateParams{Name: &name}
-	reader, err := appCtx.Client.Readers.Update(ctx, merchantCode, sumup.ReaderID(readerID), body)
+	body := sumup.ReadersUpdateParams{Name: new(cmd.String("name"))}
+	reader, err := appCtx.Client.Readers.Update(ctx, merchantCode, readerID, body)
 	if err != nil {
 		return fmt.Errorf("update reader: %w", err)
 	}

@@ -79,8 +79,7 @@ func listMemberships(ctx context.Context, cmd *cli.Command) error {
 		params.Limit = &value
 	}
 	if value := cmd.String("kind"); value != "" {
-		kind := sumup.ResourceType(value)
-		params.Kind = &kind
+		params.Kind = &value
 	}
 	if value := cmd.String("status"); value != "" {
 		status, err := parseMembershipStatus(value)
@@ -90,8 +89,7 @@ func listMemberships(ctx context.Context, cmd *cli.Command) error {
 		params.Status = &status
 	}
 	if value := cmd.String("resource-type"); value != "" {
-		resourceType := sumup.ResourceType(value)
-		params.ResourceType = &resourceType
+		params.ResourceType = &value
 	}
 	if value := cmd.String("resource-name"); value != "" {
 		params.ResourceName = &value

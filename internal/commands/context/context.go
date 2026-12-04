@@ -58,7 +58,7 @@ type searchDebounceMsg struct{}
 type navigationLevel struct {
 	memberships []sumup.Membership
 	parentID    string
-	parentType  sumup.ResourceType
+	parentType  string
 	parentName  string
 }
 
@@ -132,7 +132,7 @@ func (m *model) popLevel() {
 
 // drillDownIntoOrg navigates into an organization to view its child merchants
 func (m *model) drillDownIntoOrg(orgID, orgName string) tea.Cmd {
-	parentType := sumup.ResourceType("organization")
+	parentType := "organization"
 	newLevel := navigationLevel{
 		memberships: []sumup.Membership{},
 		parentID:    orgID,
@@ -152,7 +152,7 @@ func debounce() tea.Cmd {
 }
 
 // searchMemberships performs an API call to search for memberships by name
-func (m *model) startMembershipSearch(query string, parentID string, parentType sumup.ResourceType) tea.Cmd {
+func (m *model) startMembershipSearch(query string, parentID string, parentType string) tea.Cmd {
 	m.nextSearchID++
 	requestID := m.nextSearchID
 	m.activeSearchID = requestID
@@ -160,7 +160,7 @@ func (m *model) startMembershipSearch(query string, parentID string, parentType 
 	return m.searchMemberships(requestID, query, parentID, parentType)
 }
 
-func (m model) searchMemberships(requestID int, query string, parentID string, parentType sumup.ResourceType) tea.Cmd {
+func (m model) searchMemberships(requestID int, query string, parentID string, parentType string) tea.Cmd {
 	return func() tea.Msg {
 		status := sumup.MembershipStatusAccepted
 		params := sumup.MembershipsListParams{

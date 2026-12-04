@@ -87,7 +87,7 @@ func listSales(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	page, err := appCtx.Client.Sales.ListSalesV10(ctx, merchant, sumup.SalesListSalesV10Params{
+	page, err := appCtx.Client.Sales.List(ctx, merchant, sumup.SalesListParams{
 		PaginationLimit: limit, PaginationToken: token,
 	})
 	if err != nil {
@@ -98,7 +98,7 @@ func listSales(ctx context.Context, cmd *cli.Command) error {
 	}
 	rows := make([][]attribute.Value, 0, len(page.Items))
 	for _, sale := range page.Items {
-		rows = append(rows, saleRow(appCtx, sale.ID, sale.Name, sale.State, sale.ClosedAt, sale.Price.GrossAmount.Value, sale.Price.GrossAmount.Currency))
+		rows = append(rows, saleRow(appCtx, sale.ID, sale.Name, sale.State, sale.ClosedAt, sale.Price.GrossAmount, sale.Currency.Code))
 	}
 	return renderPage(appCtx, rows, page.PaginationToken)
 }
@@ -116,7 +116,7 @@ func searchSales(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	params := sumup.SalesSearchSalesV10Params{PaginationLimit: limit, PaginationToken: token}
+	params := sumup.SalesSearchParams{PaginationLimit: limit, PaginationToken: token}
 	for _, field := range []struct {
 		name   string
 		target **time.Time
@@ -135,15 +135,15 @@ func searchSales(ctx context.Context, cmd *cli.Command) error {
 		return fmt.Errorf("start-date must be on or before end-date")
 	}
 	for _, value := range cmd.StringSlice("payment-status") {
-		params.PaymentStatuses = append(params.PaymentStatuses, sumup.PaymentStatusFilterV10(value))
+		params.PaymentStatuses = append(params.PaymentStatuses, sumup.SalePaymentStatusFilter(value))
 	}
 	for _, value := range cmd.StringSlice("sale-status") {
-		params.SaleStatuses = append(params.SaleStatuses, sumup.SaleStateV10(value))
+		params.SaleStatuses = append(params.SaleStatuses, sumup.SaleLifecycleState(value))
 	}
 	for _, value := range cmd.StringSlice("sales-channel") {
-		params.SalesChannels = append(params.SalesChannels, sumup.SalesChannelFilterV10(value))
+		params.SalesChannels = append(params.SalesChannels, sumup.SaleChannelFilter(value))
 	}
-	page, err := appCtx.Client.Sales.SearchSalesV10(ctx, merchant, params)
+	page, err := appCtx.Client.Sales.Search(ctx, merchant, params)
 	if err != nil {
 		return fmt.Errorf("search sales: %w", err)
 	}
@@ -152,12 +152,12 @@ func searchSales(ctx context.Context, cmd *cli.Command) error {
 	}
 	rows := make([][]attribute.Value, 0, len(page.Items))
 	for _, sale := range page.Items {
-		rows = append(rows, saleRow(appCtx, sale.ID, sale.Name, sale.State, sale.ClosedAt, sale.TotalAmount.Value, sale.TotalAmount.Currency))
+		rows = append(rows, saleRow(appCtx, sale.ID, sale.Name, sale.State, sale.ClosedAt, sale.TotalAmount, sale.Currency.Code))
 	}
 	return renderPage(appCtx, rows, page.PaginationToken)
 }
 
-func saleRow(appCtx *app.Context, id string, name *string, state sumup.SaleStateV10, closed time.Time, amount int, currency string) []attribute.Value {
+func saleRow(appCtx *app.Context, id string, name *string, state sumup.SaleLifecycleState, closed time.Time, amount int64, currency string) []attribute.Value {
 	return []attribute.Value{
 		attribute.ValueOf(id), attribute.ValueOf(util.StringOrDefault(name, "-")),
 		attribute.ValueOf(state), attribute.ValueOf(util.TimeOrDash(appCtx, &closed)),
@@ -192,7 +192,7 @@ func getSale(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	sale, err := appCtx.Client.Sales.GetSaleV10(ctx, merchant, id)
+	sale, err := appCtx.Client.Sales.Get(ctx, merchant, id)
 	if err != nil {
 		return fmt.Errorf("get sale: %w", err)
 	}
@@ -204,7 +204,7 @@ func getSale(ctx context.Context, cmd *cli.Command) error {
 		attribute.OptionalString("Name", sale.Name),
 		attribute.Attribute("State", attribute.ValueOf(sale.State)),
 		attribute.Attribute("Closed", attribute.ValueOf(util.TimeOrDash(appCtx, &sale.ClosedAt))),
-		attribute.Attribute("Gross amount (minor units)", attribute.ValueOf(fmt.Sprintf("%d %s", sale.Price.GrossAmount.Value, sale.Price.GrossAmount.Currency))),
+		attribute.Attribute("Gross amount (minor units)", attribute.ValueOf(fmt.Sprintf("%d %s", sale.Price.GrossAmount, sale.Currency.Code))),
 		attribute.Attribute("Channel", attribute.ValueOf(sale.Source.Channel)),
 		attribute.OptionalString("Note", sale.Note),
 	}}}
@@ -214,7 +214,7 @@ func getSale(ctx context.Context, cmd *cli.Command) error {
 	}
 	payments := display.Section{Title: "Payments (minor units)"}
 	for _, payment := range sale.Payments {
-		payments.Lines = append(payments.Lines, fmt.Sprintf("%s: %s %d %s (%s)", payment.Reference, payment.Method, payment.Amount, sale.Currency, payment.Status))
+		payments.Lines = append(payments.Lines, fmt.Sprintf("%s: %s %d %s (%s)", payment.Reference, payment.Method, payment.Amount, sale.Currency.Code, payment.Status))
 	}
 	return display.RenderSections(appCtx.Output, append(sections, items, payments))
 }

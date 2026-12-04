@@ -139,6 +139,36 @@ func ToMinorUnits(amount string, minorUnit int32) (int64, error) {
 	return value, nil
 }
 
+// ParseMinorUnits converts a positive decimal amount in major units to exact minor units.
+func ParseMinorUnits(amount string, currency sumup.Currency) (int, error) {
+	info, ok := infoByCurrency[currency]
+	if !ok {
+		return 0, fmt.Errorf("unsupported currency %q", currency)
+	}
+	scale := info.decimals
+	if currency == sumup.CurrencyCop {
+		// SumUp uses zero decimal places for COP minor units.
+		scale = 0
+	}
+	value, err := decimal.NewFromString(strings.TrimSpace(amount))
+	if err != nil {
+		return 0, fmt.Errorf("invalid amount %q: %w", amount, err)
+	}
+	digits := int64(value.NumDigits()) + int64(value.Exponent()) + int64(scale)
+	if digits > 19 {
+		return 0, fmt.Errorf("amount %q is out of range for %s", amount, currency)
+	}
+	if !value.IsPositive() || digits <= 0 || !value.Shift(scale).IsInteger() {
+		return 0, fmt.Errorf("amount %q must be positive and use at most %d decimal places for %s", amount, scale, currency)
+	}
+	minorUnits := value.Shift(scale)
+	result, err := strconv.Atoi(minorUnits.String())
+	if err != nil {
+		return 0, fmt.Errorf("amount %q is out of range for %s", amount, currency)
+	}
+	return result, nil
+}
+
 // ParseMajorUnits32 converts a decimal amount string into float32 major units.
 func ParseMajorUnits32(amount string) (float32, error) {
 	normalized, err := normalizedAmountString(amount)

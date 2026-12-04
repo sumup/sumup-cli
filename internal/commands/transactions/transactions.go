@@ -125,7 +125,11 @@ func NewCommand() *cli.Command {
 					},
 					&cli.StringFlag{
 						Name:  "amount",
-						Usage: "Optional partial refund amount in major units.",
+						Usage: "Optional partial refund amount in major units. Requires access to read the transaction.",
+					},
+					&cli.IntFlag{
+						Name:  "amount-minor",
+						Usage: "Optional partial refund amount in minor units. Cannot be combined with --amount.",
 					},
 				},
 			}),
@@ -213,8 +217,24 @@ func refundTransaction(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	body := sumup.TransactionsRefundParams{}
-	if cmd.IsSet("amount") {
-		value, err := currency.ParseMajorUnits32(cmd.String("amount"))
+	switch {
+	case cmd.IsSet("amount") && cmd.IsSet("amount-minor"):
+		return fmt.Errorf("--amount and --amount-minor cannot be combined")
+	case cmd.IsSet("amount-minor"):
+		amount := cmd.Int("amount-minor")
+		if amount <= 0 {
+			return fmt.Errorf("--amount-minor must be positive")
+		}
+		body.Amount = &amount
+	case cmd.IsSet("amount"):
+		transaction, err := appCtx.Client.Transactions.Get(ctx, merchantCode, sumup.TransactionsGetParams{ID: &transactionID})
+		if err != nil {
+			return fmt.Errorf("retrieve transaction currency: %w", err)
+		}
+		if transaction.Currency == nil {
+			return fmt.Errorf("transaction %q has no currency", transactionID)
+		}
+		value, err := currency.ParseMinorUnits(cmd.String("amount"), *transaction.Currency)
 		if err != nil {
 			return err
 		}
