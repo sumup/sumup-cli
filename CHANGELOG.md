@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.10.0](https://github.com/sumup/sumup-cli/compare/v0.9.0...v0.10.0) (2026-12-05)
+
+
+### Features
+
+* **context:** make merchant selection scriptable ([#202](https://github.com/sumup/sumup-cli/issues/202)) ([bbe3cfd](https://github.com/sumup/sumup-cli/commit/bbe3cfd2448f0a4a689ccff66117318a6bd80f6c))
+
+
+### Bug Fixes
+
+* **cli:** keep JSON stdout machine-readable ([#204](https://github.com/sumup/sumup-cli/issues/204)) ([f301706](https://github.com/sumup/sumup-cli/commit/f3017063b2ff7bc3bdf1522ae58098b4700fc617))
+* **context:** isolate interactive merchant selection ([#209](https://github.com/sumup/sumup-cli/issues/209)) ([387f5e0](https://github.com/sumup/sumup-cli/commit/387f5e0fdc729731bd0c66995576573407f32e18))
+
 ## [0.9.0](https://github.com/sumup/sumup-cli/compare/v0.8.0...v0.9.0) (2026-11-03)
 
 
