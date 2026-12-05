@@ -46,17 +46,6 @@ sumup checkouts create --help
 
 Add `--help` to any command to see its options.
 
-Use the bundled OpenAPI catalog to map operations to commands and inspect their API parameters:
-
-```bash
-sumup api list
-sumup api list checkouts
-sumup api describe GetCheckout
-```
-
-Add the global `--json` flag for structured output. For example, run
-`sumup --json api describe GetCheckout`.
-
 ## Choose a Merchant
 
 Save a default merchant so you do not need to repeat `--merchant-code`:
