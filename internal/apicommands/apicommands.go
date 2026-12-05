@@ -8,7 +8,7 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
-//go:generate go run ../cmd/generate-operations -out catalog.gen.go -unsupported-spec ../../openapi.json
+//go:generate go run ../cmd/generate-operations -out catalog.gen.go
 
 const operationIDMetadataKey = "sumup.openapi.operation-id"
 
