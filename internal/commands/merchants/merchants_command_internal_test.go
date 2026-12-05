@@ -26,7 +26,7 @@ func TestPersonCommands(t *testing.T) {
 			return merchantsJSONResponse(http.StatusOK, `{"items":[{"id":"person_123","given_name":"Ada","family_name":"Lovelace","relationships":["representative"],"user_id":"user_123"}]}`)
 		})
 
-		err := cmd.Run(t.Context(), []string{"merchants", "persons", "list"})
+		err := cmd.Run(t.Context(), []string{"merchants", "persons", "list", "--merchant-code", "M123"})
 
 		require.NoError(t, err)
 		for _, want := range []string{"Persons", "person_123", "Ada Lovelace", "representative", "user_123"} {
@@ -42,7 +42,7 @@ func TestPersonCommands(t *testing.T) {
 			return merchantsJSONResponse(http.StatusOK, `{"id":"person_123","given_name":"Ada","family_name":"Lovelace","birthdate":"1815-12-10","citizenship":"GB","phone_number":"+441234567890","relationships":["representative"]}`)
 		})
 
-		err := cmd.Run(t.Context(), []string{"merchants", "persons", "get", "person_123"})
+		err := cmd.Run(t.Context(), []string{"merchants", "persons", "get", "--merchant-code", "M123", "person_123"})
 
 		require.NoError(t, err)
 		for _, want := range []string{"person_123", "Ada", "Lovelace", "1815-12-10", "GB", "+441234567890", "representative"} {
@@ -79,7 +79,6 @@ func newMerchantsCommand(t *testing.T, handler func(*http.Request) *http.Respons
 	cmd.Metadata = map[string]any{
 		app.ContextKey: &app.Context{
 			Client:       sumup.NewClient(sumupclient.WithClient(httpClient), sumupclient.WithBaseURL("https://api.test")),
-			MerchantCode: "M123",
 			Output:       &out,
 			StatusOutput: io.Discard,
 		},

@@ -46,14 +46,13 @@ func TestCreateToken(t *testing.T) {
 			cmd.Metadata = map[string]any{
 				app.ContextKey: &app.Context{
 					Client:       sumup.NewClient(sumupclient.WithClient(httpClient), sumupclient.WithBaseURL("https://api.test")),
-					MerchantCode: "M123",
 					Output:       &out,
 					StatusOutput: io.Discard,
 					JSONOutput:   jsonOutput,
 				},
 			}
 
-			err := cmd.Run(t.Context(), []string{"tokens", "create", "--action", "checkout"})
+			err := cmd.Run(t.Context(), []string{"tokens", "create", "--merchant-code", "M123", "--action", "checkout"})
 
 			if jsonOutput {
 				require.NoError(t, err)

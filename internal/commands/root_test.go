@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -100,6 +102,53 @@ func TestNewRoot(t *testing.T) {
 				assert.Empty(t, stderr.String())
 			})
 		}
+	})
+}
+
+func TestRun(t *testing.T) {
+	t.Run("keeps local commands available despite a malformed merchant config", func(t *testing.T) {
+		dir := t.TempDir()
+		t.Setenv("XDG_CONFIG_HOME", dir)
+		t.Setenv("APPDATA", dir)
+		t.Setenv("SUMUP_MERCHANT_CODE", "")
+		require.NoError(t, os.Unsetenv("SUMUP_MERCHANT_CODE"))
+		require.NoError(t, os.Mkdir(filepath.Join(dir, "sumup"), 0o700))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "sumup", "sumup.json"), []byte("{broken"), 0o600))
+
+		var stdout, stderr bytes.Buffer
+		run := func(args ...string) int {
+			stdout.Reset()
+			stderr.Reset()
+			return commands.Run(t.Context(), append([]string{"sumup", "--json"}, args...), strings.NewReader(""), &stdout, &stderr)
+		}
+
+		require.Zero(t, run("version"), stderr.String())
+		assert.Contains(t, stdout.String(), `"version"`)
+		require.Zero(t, run("api", "describe", "GetCheckout"), stderr.String())
+		assert.Contains(t, stdout.String(), "sumup checkouts get")
+		require.Equal(t, 1, run("context", "get"))
+		assert.Empty(t, stdout.String())
+		assert.Contains(t, stderr.String(), "failed to load merchant context")
+		require.Zero(t, run("context", "get", "--merchant-code", "M123"), stderr.String())
+		assert.JSONEq(t, `{"merchant_code":"M123","source":"--merchant-code","sandbox":null}`, stdout.String())
+	})
+
+	t.Run("routes usage errors and framework exit codes through injected streams", func(t *testing.T) {
+		t.Parallel()
+		var stdout, stderr bytes.Buffer
+		run := func(args ...string) int {
+			stdout.Reset()
+			stderr.Reset()
+			return commands.Run(t.Context(), append([]string{"sumup", "--json"}, args...), strings.NewReader(""), &stdout, &stderr)
+		}
+		require.Equal(t, 1, run("context", "get", "--unknown"))
+		assert.Empty(t, stdout.String())
+		assert.Equal(t, 1, strings.Count(stderr.String(), "flag provided but not defined"))
+		assert.Contains(t, stderr.String(), "Show the effective merchant")
+
+		require.Equal(t, 3, run("context", "unknown-command"))
+		assert.Empty(t, stdout.String())
+		assert.Contains(t, stderr.String(), "No help topic")
 	})
 }
 

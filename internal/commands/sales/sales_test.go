@@ -27,7 +27,7 @@ func TestListSales(t *testing.T) {
 		assert.Equal(t, "opaque+/=", r.URL.Query().Get("pagination_token"))
 		return response(http.StatusOK, `{"items":[`+saleJSON+`],"pagination_token":"next-token"}`)
 	})
-	require.NoError(t, cmd.Run(t.Context(), []string{"sales", "list", "--pagination-limit", "25", "--pagination-token", "opaque+/="}))
+	require.NoError(t, cmd.Run(t.Context(), []string{"sales", "list", "--merchant-code", "M123", "--pagination-limit", "25", "--pagination-token", "opaque+/="}))
 	for _, value := range []string{"sale_123", "Coffee", "925", "EUR", "minor units", "--pagination-token next-token"} {
 		assert.Contains(t, out.String(), value)
 	}
@@ -71,7 +71,7 @@ func TestSearchSales(t *testing.T) {
 		}, body)
 		return response(http.StatusOK, `{"items":[],"pagination_token":"next-search-token"}`)
 	})
-	require.NoError(t, cmd.Run(t.Context(), []string{"sales", "search",
+	require.NoError(t, cmd.Run(t.Context(), []string{"sales", "search", "--merchant-code", "M123",
 		"--pagination-limit", "10", "--pagination-token", "search-token",
 		"--start-date", "2026-10-01T00:00:00Z", "--end-date", "2026-11-01T00:00:00Z",
 		"--payment-status", "PAID", "--payment-status", "CHARGED_BACK",
@@ -91,7 +91,7 @@ func TestSalesRejectInvalidInput(t *testing.T) {
 				t.Fatal("invalid input must not reach the API")
 				return nil
 			})
-			require.Error(t, cmd.Run(t.Context(), append([]string{"sales"}, args...)))
+			require.Error(t, cmd.Run(t.Context(), append([]string{"sales", args[0], "--merchant-code", "M123"}, args[1:]...)))
 		})
 	}
 }
@@ -100,7 +100,7 @@ func TestSalesAPIError(t *testing.T) {
 	cmd, _ := testCommand(t, false, func(*http.Request) *http.Response {
 		return response(http.StatusForbidden, `{"type":"about:blank","title":"Forbidden","status":403}`)
 	})
-	require.ErrorContains(t, cmd.Run(t.Context(), []string{"sales", "list"}), "list sales")
+	require.ErrorContains(t, cmd.Run(t.Context(), []string{"sales", "list", "--merchant-code", "M123"}), "list sales")
 }
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -113,8 +113,8 @@ func testCommand(t *testing.T, jsonOutput bool, handler func(*http.Request) *htt
 	var out bytes.Buffer
 	cmd := NewCommand()
 	cmd.Metadata = map[string]any{app.ContextKey: &app.Context{
-		Client:       sumup.NewClient(sumupclient.WithClient(&http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) { return handler(r), nil })}), sumupclient.WithBaseURL("https://api.test")),
-		MerchantCode: "M123", Output: &out, StatusOutput: io.Discard, JSONOutput: jsonOutput,
+		Client: sumup.NewClient(sumupclient.WithClient(&http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) { return handler(r), nil })}), sumupclient.WithBaseURL("https://api.test")),
+		Output: &out, StatusOutput: io.Discard, JSONOutput: jsonOutput,
 	}}
 	return cmd, &out
 }

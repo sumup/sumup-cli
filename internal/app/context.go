@@ -23,18 +23,12 @@ type Context struct {
 	JSONOutput      bool
 	ExactTimestamps bool
 	Locale          string
-	MerchantCode    string
 	Output          io.Writer
 	StatusOutput    io.Writer
 }
 
 // NewContext constructs the CLI context with an initialized SumUp API client.
-func NewContext(apiKey, baseURL string, jsonOutput bool, exactTimestamps bool) (*Context, error) {
-	cfg, err := config.Load()
-	if err != nil {
-		return nil, fmt.Errorf("load config: %w", err)
-	}
-
+func NewContext(apiKey, baseURL string, jsonOutput, exactTimestamps bool, output, statusOutput io.Writer) *Context {
 	var opts []sumupclient.ClientOption
 	if apiKey != "" {
 		opts = append(opts, sumupclient.WithAPIKey(apiKey))
@@ -49,10 +43,9 @@ func NewContext(apiKey, baseURL string, jsonOutput bool, exactTimestamps bool) (
 		JSONOutput:      jsonOutput,
 		ExactTimestamps: exactTimestamps,
 		Locale:          detectLocale(),
-		MerchantCode:    cfg.CurrentMerchantCode,
-		Output:          os.Stdout,
-		StatusOutput:    os.Stderr,
-	}, nil
+		Output:          output,
+		StatusOutput:    statusOutput,
+	}
 }
 
 func detectLocale() string {
@@ -115,14 +108,9 @@ func ResolveMerchant(cmd *cli.Command, flagName string) (MerchantSelection, erro
 		return MerchantSelection{Code: strings.TrimSpace(code), Source: merchantCodeEnv}, nil
 	}
 
-	var code string
-	if appCtx, err := GetAppContext(cmd); err == nil {
-		code = appCtx.MerchantCode
-	} else {
-		code, err = config.GetCurrentMerchantCode()
-		if err != nil {
-			return MerchantSelection{}, fmt.Errorf("failed to load merchant context: %w", err)
-		}
+	code, err := config.GetCurrentMerchantCode()
+	if err != nil {
+		return MerchantSelection{}, fmt.Errorf("failed to load merchant context: %w", err)
 	}
 	if code != "" {
 		return MerchantSelection{Code: code, Source: "config"}, nil

@@ -182,6 +182,7 @@ func TestBooleanInvocations(t *testing.T) {
 }
 
 func TestGeneratedInvocationsReachAPITransport(t *testing.T) {
+	t.Setenv("SUMUP_MERCHANT_CODE", "M123")
 	for _, operation := range apicommands.Operations {
 		t.Run(operation.ID, func(t *testing.T) {
 			if operation.Unsupported {
@@ -205,7 +206,6 @@ func TestGeneratedInvocationsReachAPITransport(t *testing.T) {
 				})}
 				appCtx := &app.Context{
 					Client:       sumup.NewClient(sumupclient.WithClient(httpClient), sumupclient.WithBaseURL("https://api.test")),
-					MerchantCode: "M123",
 					Output:       io.Discard,
 					StatusOutput: io.Discard,
 				}

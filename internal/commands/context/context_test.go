@@ -86,8 +86,8 @@ func isolateContextConfig(t *testing.T) {
 
 func newContextCommand(t *testing.T, transport roundTripFunc) (*cli.Command, *bytes.Buffer) {
 	t.Helper()
-	appCtx, err := app.NewContext("test-key", "https://api.test", true, false)
-	require.NoError(t, err)
+	var output bytes.Buffer
+	appCtx := app.NewContext("test-key", "https://api.test", true, false, &output, io.Discard)
 	if transport == nil {
 		transport = func(*http.Request) (*http.Response, error) {
 			t.Fatal("unexpected API request")
@@ -98,9 +98,6 @@ func newContextCommand(t *testing.T, transport roundTripFunc) (*cli.Command, *by
 		sumupclient.WithClient(&http.Client{Transport: transport}),
 		sumupclient.WithBaseURL("https://api.test"),
 	)
-	var output bytes.Buffer
-	appCtx.Output = &output
-	appCtx.StatusOutput = io.Discard
 	cmd := contextcmd.NewCommand()
 	cmd.Metadata = map[string]any{app.ContextKey: appCtx}
 	return cmd, &output

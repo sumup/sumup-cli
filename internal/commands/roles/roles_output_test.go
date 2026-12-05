@@ -61,7 +61,7 @@ func TestNewCommand(t *testing.T) {
 			return jsonResponse(http.StatusOK, `{"id":"role_supervisor","name":"Supervisor","permissions":["transactions.read"],"is_predefined":false,"created_at":"2026-03-27T10:00:00Z","updated_at":"2026-03-27T10:00:00Z"}`)
 		})
 
-		err := cmd.Run(t.Context(), []string{"roles", "get", "role_supervisor"})
+		err := cmd.Run(t.Context(), []string{"roles", "get", "--merchant-code", "M123", "role_supervisor"})
 
 		require.NoError(t, err)
 		assert.Contains(t, normalizeOutput(out.String()), "role_supervisor")
@@ -82,7 +82,7 @@ func TestNewCommand(t *testing.T) {
 			return jsonResponse(http.StatusOK, `{"id":"role_supervisor","name":"Payment reviewer","permissions":["transactions.read"],"is_predefined":false,"created_at":"2026-03-27T10:00:00Z","updated_at":"2026-03-27T11:00:00Z"}`)
 		})
 
-		err := cmd.Run(t.Context(), []string{"roles", "update", "role_supervisor", "--name", "Payment reviewer", "--permission", "transactions.read"})
+		err := cmd.Run(t.Context(), []string{"roles", "update", "--merchant-code", "M123", "role_supervisor", "--name", "Payment reviewer", "--permission", "transactions.read"})
 
 		require.NoError(t, err)
 		assert.Contains(t, normalizeOutput(statusOut.String()), "Role updated")
@@ -96,7 +96,7 @@ func TestNewCommand(t *testing.T) {
 			return jsonResponse(http.StatusOK, "")
 		})
 
-		err := cmd.Run(t.Context(), []string{"roles", "delete", "role_supervisor"})
+		err := cmd.Run(t.Context(), []string{"roles", "delete", "--merchant-code", "M123", "role_supervisor"})
 
 		require.NoError(t, err)
 		assert.Contains(t, normalizeOutput(statusOut.String()), "Role deleted")
@@ -121,7 +121,6 @@ func newCommand(t *testing.T, handler func(*http.Request) *http.Response) (*cli.
 	cmd.Metadata = map[string]any{
 		app.ContextKey: &app.Context{
 			Client:       sumup.NewClient(sumupclient.WithClient(httpClient), sumupclient.WithBaseURL("https://api.test")),
-			MerchantCode: "M123",
 			Output:       &out,
 			StatusOutput: &statusOut,
 		},

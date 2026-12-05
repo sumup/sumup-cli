@@ -40,8 +40,7 @@ func RenderTableWithOptions(w io.Writer, headers []string, rows [][]attribute.Va
 		return writef(w, "%s: %s\n", title, opts.EmptyText)
 	}
 
-	out := writerOrStdout(w)
-	capabilities := outpututil.DetectTerminal(out)
+	capabilities := outpututil.DetectTerminal(w)
 	baseStyle := lipgloss.NewStyle().PaddingRight(2)
 	headerStyle := baseStyle
 	idStyle := baseStyle
@@ -85,10 +84,10 @@ func RenderTableWithOptions(w io.Writer, headers []string, rows [][]attribute.Va
 		})
 
 	if strings.TrimSpace(opts.Title) != "" {
-		if err := writeln(out, opts.Title); err != nil {
+		if err := writeln(w, opts.Title); err != nil {
 			return err
 		}
 	}
-	_, err := lipgloss.Fprintln(out, t.Render())
+	_, err := lipgloss.Fprintln(w, t.Render())
 	return err
 }

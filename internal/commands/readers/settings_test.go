@@ -30,7 +30,7 @@ func TestReaderSettings(t *testing.T) {
 			return readersJSONResponse(`{"data":{"menu_lock":{"enabled":true,"passcode":"0123"}}}`)
 		})
 
-		err := cmd.Run(t.Context(), []string{"readers", "settings", "get", "reader_42"})
+		err := cmd.Run(t.Context(), []string{"readers", "settings", "get", "--merchant-code", "M123", "reader_42"})
 
 		require.NoError(t, err)
 		assert.Contains(t, out.String(), "true")
@@ -49,7 +49,7 @@ func TestReaderSettings(t *testing.T) {
 			return readersJSONResponse(`{"data":{"status":"applied","menu_lock":{"enabled":false}}}`)
 		})
 
-		err := cmd.Run(t.Context(), []string{"readers", "settings", "update", "--menu-lock-enabled=false", "reader_42"})
+		err := cmd.Run(t.Context(), []string{"readers", "settings", "update", "--merchant-code", "M123", "--menu-lock-enabled=false", "reader_42"})
 
 		require.NoError(t, err)
 		assert.Contains(t, out.String(), "applied")
@@ -66,7 +66,7 @@ func TestReaderSettings(t *testing.T) {
 			return readersJSONResponse(`{"data":{"status":"applied","menu_lock":{"passcode":"0123"}}}`)
 		})
 
-		err := cmd.Run(t.Context(), []string{"readers", "settings", "update", "--menu-lock-passcode", "0123", "reader_42"})
+		err := cmd.Run(t.Context(), []string{"readers", "settings", "update", "--merchant-code", "M123", "--menu-lock-passcode", "0123", "reader_42"})
 
 		require.NoError(t, err)
 	})
@@ -87,7 +87,7 @@ func TestReaderSettings(t *testing.T) {
 				return nil
 			})
 
-			err := cmd.Run(t.Context(), append([]string{"readers", "settings", "update"}, test.args...))
+			err := cmd.Run(t.Context(), append([]string{"readers", "settings", "update", "--merchant-code", "M123"}, test.args...))
 
 			require.EqualError(t, err, test.want)
 		})
@@ -115,7 +115,7 @@ func TestReaderCheckoutPayloads(t *testing.T) {
 			return response
 		})
 
-		err := cmd.Run(t.Context(), []string{"readers", "checkout", "--amount", "10", "--currency", "BRL", "--payment-type", "pix", "--affiliate-app-id", "com.example.app", "--affiliate-key", "example-key", "reader_42"})
+		err := cmd.Run(t.Context(), []string{"readers", "checkout", "--merchant-code", "M123", "--amount", "10", "--currency", "BRL", "--payment-type", "pix", "--affiliate-app-id", "com.example.app", "--affiliate-key", "example-key", "reader_42"})
 
 		require.NoError(t, err)
 	})
@@ -130,7 +130,7 @@ func TestReaderCheckoutPayloads(t *testing.T) {
 			return readersJSONResponse(`{"data":{}}`)
 		})
 
-		err := cmd.Run(t.Context(), []string{"readers", "go-checkout", "--amount", "10", "--currency", "EUR", "--client-transaction-id", "order-123", "--affiliate-app-id", "com.example.app", "--affiliate-key", "example-key", "reader_42"})
+		err := cmd.Run(t.Context(), []string{"readers", "go-checkout", "--merchant-code", "M123", "--amount", "10", "--currency", "EUR", "--client-transaction-id", "order-123", "--affiliate-app-id", "com.example.app", "--affiliate-key", "example-key", "reader_42"})
 
 		require.NoError(t, err)
 	})
@@ -153,7 +153,6 @@ func newReadersCommand(t *testing.T, handler func(*http.Request) *http.Response)
 	cmd.Metadata = map[string]any{
 		app.ContextKey: &app.Context{
 			Client:       sumup.NewClient(sumupclient.WithClient(httpClient), sumupclient.WithBaseURL("https://api.test")),
-			MerchantCode: "M123",
 			Output:       &out,
 			StatusOutput: io.Discard,
 		},
