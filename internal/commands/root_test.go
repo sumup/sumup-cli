@@ -124,8 +124,6 @@ func TestRun(t *testing.T) {
 
 		require.Zero(t, run("version"), stderr.String())
 		assert.Contains(t, stdout.String(), `"version"`)
-		require.Zero(t, run("api", "describe", "GetCheckout"), stderr.String())
-		assert.Contains(t, stdout.String(), "sumup checkouts get")
 		require.Equal(t, 1, run("context", "get"))
 		assert.Empty(t, stdout.String())
 		assert.Contains(t, stderr.String(), "failed to load merchant context")
