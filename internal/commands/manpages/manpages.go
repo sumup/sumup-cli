@@ -79,6 +79,10 @@ func generate(_ context.Context, cmd *cli.Command) error {
 		}
 	}
 
-	_, err = fmt.Fprintf(cmd.Writer, "Wrote man pages to %s\n", dir)
+	writer := cmd.Writer
+	if cmd.Root().Bool("json") {
+		writer = cmd.Root().ErrWriter
+	}
+	_, err = fmt.Fprintf(writer, "Wrote man pages to %s\n", dir)
 	return err
 }

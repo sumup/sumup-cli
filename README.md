@@ -164,7 +164,17 @@ sumup --json tokens create --merchant-code M123 --action checkout
 
 ## Use JSON Output
 
-Use `--json` to get results as JSON for scripts:
+Use `--json` before the command to get results as JSON for scripts.
+
+A successful command with a result writes exactly one JSON value to stdout.
+Progress, status messages, and errors go to stderr. A failed command exits with
+a nonzero status.
+
+`context set` and `context unset` leave stdout empty in JSON mode. Provide
+`--merchant-code` when running `context set` with `--json`. The internal
+`manpages` command writes files and reports their location on stderr in JSON
+mode. Help, shell completion, and the `--version` flag keep their usual
+output. Use `sumup --json version` for JSON build information.
 
 ```bash
 sumup --json readers list --merchant-code M123

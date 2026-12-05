@@ -61,6 +61,8 @@ func main() {
 		Commands: commands.All(),
 	}
 
+	configureUsageErrors(cliApp)
+
 	if err := cliApp.Run(context.Background(), os.Args); err != nil {
 		if printErr := message.Error(os.Stderr, "%v", err); printErr != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "%v\n", err)
