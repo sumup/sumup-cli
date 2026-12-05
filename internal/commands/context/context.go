@@ -3,6 +3,7 @@ package context
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 
 	"github.com/sumup/sumup-cli/internal/app"
 	"github.com/sumup/sumup-cli/internal/config"
+	"github.com/sumup/sumup-cli/internal/display"
 	"github.com/sumup/sumup-cli/internal/display/message"
 )
 
@@ -29,13 +31,29 @@ func NewCommand() *cli.Command {
 		Commands: []*cli.Command{
 			{
 				Name:   "set",
-				Usage:  "Set the current merchant context.",
+				Usage:  "Save a default merchant by code or choose one interactively.",
 				Action: setContext,
+				Flags: []cli.Flag{
+					&cli.StringFlag{
+						Name:  "merchant-code",
+						Usage: "Merchant code to save without prompting.",
+					},
+				},
 			},
 			{
 				Name:   "get",
-				Usage:  "Get the current merchant context.",
+				Usage:  "Show the effective merchant and how it was selected.",
 				Action: getContext,
+				Flags: []cli.Flag{
+					&cli.StringFlag{
+						Name:  "merchant-code",
+						Usage: "Override the merchant for this command.",
+					},
+					&cli.BoolFlag{
+						Name:  "verify",
+						Usage: "Look up the merchant through the API to check whether it is sandbox or live.",
+					},
+				},
 			},
 			{
 				Name:   "unset",
@@ -389,9 +407,21 @@ func (m model) View() tea.View {
 }
 
 func setContext(ctx context.Context, cmd *cli.Command) error {
+	if cmd.Args().Len() != 0 {
+		return fmt.Errorf("provide the merchant code with --merchant-code")
+	}
+
 	appCtx, err := app.GetAppContext(cmd)
 	if err != nil {
 		return err
+	}
+
+	if cmd.IsSet("merchant-code") {
+		merchantCode := strings.TrimSpace(cmd.String("merchant-code"))
+		if merchantCode == "" {
+			return fmt.Errorf("--merchant-code cannot be empty")
+		}
+		return saveContext(appCtx, merchantCode, merchantCode)
 	}
 
 	if err := message.Notify(appCtx.StatusOutput, "Fetching your sumup..."); err != nil {
@@ -446,32 +476,81 @@ func setContext(ctx context.Context, cmd *cli.Command) error {
 		return fmt.Errorf("merchant code not found in membership attributes")
 	}
 
+	label := fmt.Sprintf("%s (%s)", finalModel.selected.Resource.Name, merchantCode)
+	return saveContext(appCtx, merchantCode, label)
+}
+
+func saveContext(appCtx *app.Context, merchantCode, label string) error {
 	if err := config.SetCurrentMerchantCode(merchantCode); err != nil {
 		return fmt.Errorf("save merchant context: %w", err)
 	}
 
-	return message.Success(appCtx.StatusOutput, "Merchant context set to: %s (%s)", finalModel.selected.Resource.Name, merchantCode)
+	return message.Success(appCtx.StatusOutput, "Merchant context set to: %s", label)
 }
 
-func getContext(_ context.Context, cmd *cli.Command) error {
+type merchantContext struct {
+	MerchantCode string `json:"merchant_code"`
+	Source       string `json:"source"`
+	Sandbox      *bool  `json:"sandbox"`
+}
+
+func getContext(ctx context.Context, cmd *cli.Command) error {
+	if cmd.Args().Len() != 0 {
+		return fmt.Errorf("provide the merchant code with --merchant-code")
+	}
+
 	appCtx, err := app.GetAppContext(cmd)
 	if err != nil {
 		return err
 	}
 
-	merchantCode, err := config.GetCurrentMerchantCode()
-	if err != nil {
-		return fmt.Errorf("get merchant context: %w", err)
+	selection := merchantContext{Source: "none"}
+	envCode, envSet := os.LookupEnv("SUMUP_MERCHANT_CODE")
+	switch {
+	case cmd.IsSet("merchant-code"):
+		selection.MerchantCode = strings.TrimSpace(cmd.String("merchant-code"))
+		selection.Source = "--merchant-code"
+	case envSet:
+		selection.MerchantCode = strings.TrimSpace(envCode)
+		selection.Source = "SUMUP_MERCHANT_CODE"
+	case appCtx.MerchantCode != "":
+		selection.MerchantCode = appCtx.MerchantCode
+		selection.Source = "config"
 	}
 
-	if merchantCode == "" {
+	if selection.MerchantCode == "" && selection.Source != "none" {
+		return fmt.Errorf("%s cannot be empty", selection.Source)
+	}
+	if cmd.Bool("verify") {
+		if selection.MerchantCode == "" {
+			return fmt.Errorf("set a merchant context or provide --merchant-code to verify a merchant")
+		}
+		merchant, err := appCtx.Client.Merchants.Get(ctx, selection.MerchantCode)
+		if err != nil {
+			return fmt.Errorf("verify merchant context: %w", err)
+		}
+		selection.Sandbox = merchant.Sandbox
+	}
+
+	if appCtx.JSONOutput {
+		return display.PrintJSON(appCtx.Output, selection)
+	}
+	if selection.MerchantCode == "" {
 		if err := message.Notify(appCtx.StatusOutput, "No merchant context set."); err != nil {
 			return err
 		}
 		return message.Notify(appCtx.StatusOutput, "Use 'sumup context set' to set a merchant context.")
 	}
 
-	return message.Notify(appCtx.StatusOutput, "Current merchant context: %s", merchantCode)
+	label := selection.MerchantCode
+	if selection.Sandbox != nil {
+		if *selection.Sandbox {
+			label += " (sandbox)"
+		} else {
+			label += " (live)"
+		}
+	}
+	return message.Notify(appCtx.StatusOutput, "Current merchant context: %s [source: %s]", label, selection.Source)
 }
 
 func unsetContext(_ context.Context, cmd *cli.Command) error {
