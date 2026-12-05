@@ -26,24 +26,34 @@ func Fprintf(w, fallback io.Writer, format string, args ...any) error {
 	return err
 }
 
-func SupportsColor(w io.Writer) bool {
-	file, ok := w.(*os.File)
-	if !ok {
-		return false
-	}
-
-	return shouldUseColor(term.IsTerminal(int(file.Fd())), os.Getenv("TERM"), os.Getenv("NO_COLOR"))
+// Terminal describes the presentation capabilities of an output stream.
+type Terminal struct {
+	Width   int
+	Unicode bool
+	Styled  bool
 }
 
-func shouldUseColor(isTerminal bool, termEnv, noColorEnv string) bool {
-	if !isTerminal {
-		return false
+// DetectTerminal inspects the destination stream independently of standard input.
+func DetectTerminal(w io.Writer) Terminal {
+	file, ok := w.(interface{ Fd() uintptr })
+	if !ok {
+		return Terminal{}
 	}
-	if strings.TrimSpace(noColorEnv) != "" {
-		return false
+	fd := int(file.Fd())
+	if !term.IsTerminal(fd) {
+		return Terminal{}
 	}
+
+	capabilities := terminalCapabilities(os.Getenv("TERM"), os.Getenv("NO_COLOR"))
+	if width, _, err := term.GetSize(fd); err == nil && width > 0 {
+		capabilities.Width = width
+	}
+	return capabilities
+}
+
+func terminalCapabilities(termEnv, noColorEnv string) Terminal {
 	if strings.EqualFold(strings.TrimSpace(termEnv), "dumb") {
-		return false
+		return Terminal{}
 	}
-	return true
+	return Terminal{Unicode: true, Styled: strings.TrimSpace(noColorEnv) == ""}
 }

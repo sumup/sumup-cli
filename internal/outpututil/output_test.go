@@ -57,21 +57,23 @@ func TestFprintln(t *testing.T) {
 	})
 }
 
-func TestShouldUseColor(t *testing.T) {
-	t.Run("disables color for non-terminal writers", func(t *testing.T) {
-		assert.False(t, shouldUseColor(false, "xterm-256color", ""))
+func TestDetectTerminal(t *testing.T) {
+	t.Run("uses plain output for non-terminal writers", func(t *testing.T) {
+		assert.Equal(t, Terminal{}, DetectTerminal(&bytes.Buffer{}))
+	})
+}
+
+func TestTerminalCapabilities(t *testing.T) {
+	t.Run("keeps Unicode symbols when no color is requested", func(t *testing.T) {
+		assert.Equal(t, Terminal{Unicode: true}, terminalCapabilities("xterm-256color", "yes"))
 	})
 
-	t.Run("disables color when no color is requested", func(t *testing.T) {
-		assert.False(t, shouldUseColor(true, "xterm-256color", "1"))
+	t.Run("uses plain output for dumb terminals", func(t *testing.T) {
+		assert.Equal(t, Terminal{}, terminalCapabilities("dumb", ""))
 	})
 
-	t.Run("disables color for dumb terminals", func(t *testing.T) {
-		assert.False(t, shouldUseColor(true, "dumb", ""))
-	})
-
-	t.Run("enables color for capable terminals", func(t *testing.T) {
-		assert.True(t, shouldUseColor(true, "xterm-256color", ""))
+	t.Run("enables Unicode and styles on capable terminals", func(t *testing.T) {
+		assert.Equal(t, Terminal{Unicode: true, Styled: true}, terminalCapabilities("xterm-256color", ""))
 	})
 }
 

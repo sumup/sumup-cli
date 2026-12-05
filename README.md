@@ -188,6 +188,13 @@ sumup completion fish > ~/.config/fish/completions/sumup.fish
 Release archives also include completion scripts for bash, zsh, and fish,
 plus a man page at `man/man1/sumup.1.gz`.
 
+## Terminal Output
+
+Tables use the width of the output terminal when available. Redirected output
+uses plain text, with status prefixes such as `Warning:` and `Error:`.
+Set `NO_COLOR=1` to disable styling in tables, details, and status messages.
+Terminal status symbols still appear.
+
 ## Contributing
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for development setup and contribution guidelines.

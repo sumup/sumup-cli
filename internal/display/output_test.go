@@ -27,15 +27,16 @@ func TestPrintJSON(t *testing.T) {
 }
 
 func TestDataList(t *testing.T) {
-	t.Run("renders key value rows", func(t *testing.T) {
+	t.Run("renders key value rows without ANSI in a buffer", func(t *testing.T) {
 		var out bytes.Buffer
 
 		err := display.DataList(&out, []attribute.KeyValue{
-			attribute.Attribute("Status", attribute.Styled("ok")),
+			attribute.ID("rdr_123"),
+			attribute.Attribute("Status", attribute.ValueOf("ok")),
 		})
 
 		require.NoError(t, err)
-		assert.Equal(t, normalizeOutput("Status: ok\n"), normalizeOutput(out.String()))
+		assert.Equal(t, "ID: rdr_123\nStatus: ok\n", out.String())
 	})
 }
 
@@ -46,19 +47,19 @@ func TestDetailsBuilder(t *testing.T) {
 
 		builder := display.NewDetailsBuilder().
 			AddID("123").
-			Add("Status", attribute.Styled("ok")).
+			Add("Status", attribute.ValueOf("ok")).
 			AddOptionalString("Reference", &empty).
-			AddWhen(true, attribute.Attribute("Mode", attribute.Styled("live")))
+			AddWhen(true, attribute.Attribute("Mode", attribute.ValueOf("live")))
 
 		require.NoError(t, builder.Render(&out))
 		assert.Equal(t, normalizeOutput("ID: 123\nStatus: ok\nReference: -\nMode: live\n"), normalizeOutput(out.String()))
 	})
 
 	t.Run("returns a copy of pairs", func(t *testing.T) {
-		builder := display.NewDetailsBuilder().Add("Status", attribute.Styled("ok"))
+		builder := display.NewDetailsBuilder().Add("Status", attribute.ValueOf("ok"))
 
 		pairs := builder.Pairs()
-		pairs[0] = attribute.Attribute("Status", attribute.Styled("changed"))
+		pairs[0] = attribute.Attribute("Status", attribute.ValueOf("changed"))
 
 		rendered := builder.Pairs()
 		require.Len(t, rendered, 1)
@@ -75,7 +76,7 @@ func TestRenderMutation(t *testing.T) {
 			JSONValue:      map[string]string{"status": "ok"},
 			SuccessMessage: "Created",
 			Details: []attribute.KeyValue{
-				attribute.Attribute("Status", attribute.Styled("ok")),
+				attribute.Attribute("Status", attribute.ValueOf("ok")),
 			},
 		})
 
@@ -91,7 +92,7 @@ func TestRenderMutation(t *testing.T) {
 		err := display.RenderMutation(&out, &status, false, display.MutationResult{
 			SuccessMessage: "Created",
 			Details: []attribute.KeyValue{
-				attribute.Attribute("Status", attribute.Styled("ok")),
+				attribute.Attribute("Status", attribute.ValueOf("ok")),
 			},
 		})
 
@@ -107,7 +108,7 @@ func TestRenderMutation(t *testing.T) {
 		err := display.RenderMutation(&out, &status, false, display.MutationResult{
 			SuccessMessage: "Updated",
 			Details: []attribute.KeyValue{
-				attribute.Attribute("Status", attribute.Styled("stale")),
+				attribute.Attribute("Status", attribute.ValueOf("stale")),
 			},
 			RenderHuman: func(w io.Writer) error {
 				_, writeErr := w.Write([]byte("custom\n"))
@@ -160,7 +161,7 @@ func TestRenderTableWithOptionsSupportsEmptyTextWithoutTitle(t *testing.T) {
 }
 
 func TestRenderTableWithOptions(t *testing.T) {
-	t.Run("styles identifier columns explicitly instead of inferring from headers", func(t *testing.T) {
+	t.Run("renders identifier columns without ANSI in a buffer", func(t *testing.T) {
 		var out bytes.Buffer
 
 		err := display.RenderTableWithOptions(&out, []string{"Token"}, [][]attribute.Value{
@@ -171,6 +172,7 @@ func TestRenderTableWithOptions(t *testing.T) {
 		})
 
 		require.NoError(t, err)
+		assert.NotContains(t, out.String(), "\x1b")
 		assert.Equal(t, normalizeOutput("Tokens\nToken\ntok_123"), normalizeOutput(out.String()))
 	})
 }
@@ -207,7 +209,7 @@ func TestRenderSections(t *testing.T) {
 			{
 				Title: "Transaction",
 				Pairs: []attribute.KeyValue{
-					attribute.Attribute("Status", attribute.Styled("ok")),
+					attribute.Attribute("Status", attribute.ValueOf("ok")),
 				},
 			},
 			{

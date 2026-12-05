@@ -241,14 +241,14 @@ func renderTransactionDetails(appCtx *app.Context, transaction *sumup.Transactio
 
 	return display.NewDetailsBuilder().
 		AddID(util.StringOrDefault(transaction.ID, "-")).
-		Add("Status", attribute.Styled(status)).
+		Add("Status", attribute.ValueOf(status)).
 		AddOptionalString("Code", transaction.TransactionCode).
-		Add("Amount", attribute.Styled(currency.FormatPointers(transaction.Amount, transaction.Currency))).
+		Add("Amount", attribute.ValueOf(currency.FormatPointers(transaction.Amount, transaction.Currency))).
 		AddOptionalString("Merchant", transaction.MerchantCode).
-		Add("Payment Type", attribute.Styled(paymentType)).
-		Add("Card", attribute.Styled(transactionCardLabel(transaction.Card))).
+		Add("Payment Type", attribute.ValueOf(paymentType)).
+		Add("Card", attribute.ValueOf(transactionCardLabel(transaction.Card))).
 		AddOptionalString("Description", transaction.ProductSummary).
-		Add("Created At", attribute.Styled(util.TimeOrDash(appCtx, transaction.Timestamp))).
+		Add("Created At", attribute.ValueOf(util.TimeOrDash(appCtx, transaction.Timestamp))).
 		Render(appCtx.Output)
 }
 

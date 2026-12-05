@@ -5,54 +5,47 @@ import (
 	"io"
 	"os"
 
+	"charm.land/lipgloss/v2"
+
 	"github.com/sumup/sumup-cli/internal/outpututil"
 )
 
-const (
-	resetColor  = "\033[0m"
-	greenColor  = "\033[32m"
-	yellowColor = "\033[33m"
-	blueColor   = "\033[34m"
-	redColor    = "\033[31m"
-)
-
-const (
-	successSymbol = "✓"
-	warnSymbol    = "⚠"
-	notifySymbol  = "ℹ"
-	errorSymbol   = "✖"
-)
-
-// Success prints a green success message prefixed with a check mark.
+// Success prints a success message.
 func Success(w io.Writer, format string, args ...any) error {
-	return printColored(w, greenColor, successSymbol, format, args...)
+	return print(w, "Success:", "✓", "2", format, args...)
 }
 
-// Warn prints a yellow warning message prefixed with a caution sign.
+// Warn prints a warning message.
 func Warn(w io.Writer, format string, args ...any) error {
-	return printColored(w, yellowColor, warnSymbol, format, args...)
+	return print(w, "Warning:", "⚠", "3", format, args...)
 }
 
-// Notify prints a blue informational message prefixed with an info sign.
+// Notify prints an informational message.
 func Notify(w io.Writer, format string, args ...any) error {
-	return printColored(w, blueColor, notifySymbol, format, args...)
+	return print(w, "Info:", "ℹ", "4", format, args...)
 }
 
-// Error prints a red error message prefixed with a cross.
+// Error prints an error message.
 func Error(w io.Writer, format string, args ...any) error {
-	return printColored(w, redColor, errorSymbol, format, args...)
+	return print(w, "Error:", "✖", "1", format, args...)
 }
 
-func printColored(w io.Writer, colorCode, symbol, format string, args ...any) error {
-	out := outpututil.WriterOrDefault(w, os.Stdout)
-	message := format
+func print(w io.Writer, label, symbol, color, format string, args ...any) error {
+	out := outpututil.WriterOrDefault(w, os.Stderr)
+	capabilities := outpututil.DetectTerminal(out)
 	if len(args) > 0 {
-		message = fmt.Sprintf(format, args...)
+		format = fmt.Sprintf(format, args...)
 	}
 
-	if outpututil.SupportsColor(out) {
-		return outpututil.Fprintf(out, os.Stdout, "%s%s %s%s\n", colorCode, symbol, message, resetColor)
+	prefix := label
+	if capabilities.Unicode {
+		prefix = symbol
+	}
+	line := prefix + " " + format
+	if capabilities.Styled {
+		line = lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Render(line)
 	}
 
-	return outpututil.Fprintf(out, os.Stdout, "%s %s\n", symbol, message)
+	_, err := lipgloss.Fprintln(out, line)
+	return err
 }
