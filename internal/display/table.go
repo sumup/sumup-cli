@@ -22,14 +22,6 @@ type TableOptions struct {
 	IdentifierColumns []int
 }
 
-// RenderTable prints rows in a table using the terminal width to wrap columns.
-func RenderTable(w io.Writer, title string, headers []string, rows [][]attribute.Value) error {
-	return RenderTableWithOptions(w, headers, rows, TableOptions{
-		Title:     title,
-		EmptyText: "No items to display",
-	})
-}
-
 // RenderTableWithOptions prints rows in a table using configurable presentation options.
 func RenderTableWithOptions(w io.Writer, headers []string, rows [][]attribute.Value, opts TableOptions) error {
 	if len(rows) == 0 {

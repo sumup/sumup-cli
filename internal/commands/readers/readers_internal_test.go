@@ -27,27 +27,22 @@ func TestNewCommand(t *testing.T) {
 	})
 }
 
-func TestFormatCreateReaderError(t *testing.T) {
+func TestAddReaderPreservesAPIError(t *testing.T) {
 	t.Parallel()
-
-	t.Run("wraps sparse problem responses without panicking", func(t *testing.T) {
-		err := formatCreateReaderError(&sumup.Problem{})
-
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "create reader:")
+	cmd, _ := newReadersCommand(t, func(*http.Request) *http.Response {
+		response := readersJSONResponse(`{}`)
+		response.StatusCode = http.StatusBadRequest
+		return response
 	})
-	t.Run("preserves HTTP response and typed problem", func(t *testing.T) {
-		problem := &sumup.Problem{}
-		apiErr := &sumup.APIError{StatusCode: http.StatusBadRequest, Err: problem}
 
-		err := formatCreateReaderError(apiErr)
+	err := cmd.Run(t.Context(), []string{"readers", "add", "--merchant-code", "M123", "--pairing-code", "ABCDEF", "--name", "Front Desk"})
 
-		require.ErrorIs(t, err, apiErr)
-		require.ErrorIs(t, err, problem)
-		got, ok := errors.AsType[*sumup.APIError](err)
-		require.True(t, ok)
-		assert.Equal(t, http.StatusBadRequest, got.StatusCode)
-	})
+	require.ErrorContains(t, err, "create reader:")
+	apiErr, ok := errors.AsType[*sumup.APIError](err)
+	require.True(t, ok)
+	assert.Equal(t, http.StatusBadRequest, apiErr.StatusCode)
+	_, ok = errors.AsType[*sumup.Problem](err)
+	assert.True(t, ok)
 }
 
 func TestRenderReader(t *testing.T) {
