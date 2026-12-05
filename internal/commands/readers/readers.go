@@ -319,7 +319,7 @@ func addReader(ctx context.Context, cmd *cli.Command) error {
 
 	reader, err := appCtx.Client.Readers.Create(ctx, merchantCode, body)
 	if err != nil {
-		return formatCreateReaderError(err)
+		return fmt.Errorf("create reader: %w", err)
 	}
 
 	return display.RenderMutation(appCtx.Output, appCtx.StatusOutput, appCtx.JSONOutput, display.MutationResult{
@@ -333,10 +333,6 @@ func addReader(ctx context.Context, cmd *cli.Command) error {
 			attribute.Attribute("Identifier", attribute.ValueOf(reader.Device.Identifier)),
 		},
 	})
-}
-
-func formatCreateReaderError(err error) error {
-	return fmt.Errorf("create reader: %w", err)
 }
 
 func deleteReader(ctx context.Context, cmd *cli.Command) error {

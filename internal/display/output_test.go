@@ -49,7 +49,7 @@ func TestDetailsBuilder(t *testing.T) {
 			AddID("123").
 			Add("Status", attribute.ValueOf("ok")).
 			AddOptionalString("Reference", &empty).
-			AddWhen(true, attribute.Attribute("Mode", attribute.ValueOf("live")))
+			Add("Mode", attribute.ValueOf("live"))
 
 		require.NoError(t, builder.Render(&out))
 		assert.Equal(t, normalizeOutput("ID: 123\nStatus: ok\nReference: -\nMode: live\n"), normalizeOutput(out.String()))
@@ -131,19 +131,6 @@ func TestRenderMutation(t *testing.T) {
 
 		require.Error(t, err)
 		assert.ErrorIs(t, err, errWriteFailed)
-	})
-}
-
-func TestRenderTable(t *testing.T) {
-	t.Run("renders title and row content", func(t *testing.T) {
-		var out bytes.Buffer
-
-		err := display.RenderTable(&out, "Items", []string{"ID"}, [][]attribute.Value{
-			{attribute.ValueOf("123")},
-		})
-
-		require.NoError(t, err)
-		assert.Equal(t, normalizeOutput("Items\nID\n123"), normalizeOutput(out.String()))
 	})
 }
 
