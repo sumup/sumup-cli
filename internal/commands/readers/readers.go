@@ -287,10 +287,10 @@ func addReader(ctx context.Context, cmd *cli.Command) error {
 		SuccessMessage: "Reader created",
 		Details: []attribute.KeyValue{
 			attribute.ID(string(reader.ID)),
-			attribute.Attribute("Name", attribute.Styled(string(reader.Name))),
-			attribute.Attribute("Status", attribute.Styled(string(reader.Status))),
-			attribute.Attribute("Model", attribute.Styled(string(reader.Device.Model))),
-			attribute.Attribute("Identifier", attribute.Styled(reader.Device.Identifier)),
+			attribute.Attribute("Name", attribute.ValueOf(string(reader.Name))),
+			attribute.Attribute("Status", attribute.ValueOf(string(reader.Status))),
+			attribute.Attribute("Model", attribute.ValueOf(string(reader.Device.Model))),
+			attribute.Attribute("Identifier", attribute.ValueOf(reader.Device.Identifier)),
 		},
 	})
 }
@@ -404,9 +404,9 @@ func readerCheckout(ctx context.Context, cmd *cli.Command) error {
 	}
 	majorAmount := float64(value) / math.Pow10(cmd.Int("minor-unit"))
 	details := make([]attribute.KeyValue, 0, 2)
-	details = append(details, attribute.Attribute("Amount", attribute.Styled(currency.Format(majorAmount, parsedCurrency))))
+	details = append(details, attribute.Attribute("Amount", attribute.ValueOf(currency.Format(majorAmount, parsedCurrency))))
 	if desc := cmd.String("description"); desc != "" {
-		details = append(details, attribute.Attribute("Description", attribute.Styled(desc)))
+		details = append(details, attribute.Attribute("Description", attribute.ValueOf(desc)))
 	}
 	return display.DataList(appCtx.Output, details)
 }
@@ -458,12 +458,12 @@ func goReaderCheckout(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	details := []attribute.KeyValue{
-		attribute.Attribute("Amount", attribute.Styled(currency.Format(float64(value)/math.Pow10(cmd.Int("minor-unit")), parsedCurrency))),
-		attribute.Attribute("Client Transaction ID", attribute.Styled(cmd.String("client-transaction-id"))),
+		attribute.Attribute("Amount", attribute.ValueOf(currency.Format(float64(value)/math.Pow10(cmd.Int("minor-unit")), parsedCurrency))),
+		attribute.Attribute("Client Transaction ID", attribute.ValueOf(cmd.String("client-transaction-id"))),
 	}
 	if response != nil && response.Data != nil {
 		if response.Data.TransactionCode != nil && *response.Data.TransactionCode != "" {
-			details = append(details, attribute.Attribute("Transaction Code", attribute.Styled(*response.Data.TransactionCode)))
+			details = append(details, attribute.Attribute("Transaction Code", attribute.ValueOf(*response.Data.TransactionCode)))
 		}
 	}
 
@@ -535,13 +535,13 @@ func readerStatus(ctx context.Context, cmd *cli.Command) error {
 
 	details := []attribute.KeyValue{
 		attribute.ID(readerID),
-		attribute.Attribute("Status", attribute.Styled(string(data.Status))),
+		attribute.Attribute("Status", attribute.ValueOf(string(data.Status))),
 		attribute.Optional("State", data.State),
 		attribute.Optional("Connection", data.ConnectionType),
-		attribute.Attribute("Battery Level", attribute.Styled(readerStatusBatteryLevel(data.BatteryLevel))),
+		attribute.Attribute("Battery Level", attribute.ValueOf(readerStatusBatteryLevel(data.BatteryLevel))),
 		attribute.Attribute("Battery Temp", batteryTemp),
 		attribute.OptionalString("Firmware", data.FirmwareVersion),
-		attribute.Attribute("Last Activity", attribute.Styled(util.TimeOrDash(appCtx, data.LastActivity))),
+		attribute.Attribute("Last Activity", attribute.ValueOf(util.TimeOrDash(appCtx, data.LastActivity))),
 	}
 
 	return display.DataList(appCtx.Output, details)
@@ -640,11 +640,11 @@ func renderReader(appCtx *app.Context, w io.Writer, reader *sumup.Reader) error 
 
 	return display.NewDetailsBuilder().
 		AddID(string(reader.ID)).
-		Add("Name", attribute.Styled(string(reader.Name))).
-		Add("Status", attribute.Styled(string(reader.Status))).
-		Add("Model", attribute.Styled(string(reader.Device.Model))).
-		Add("Identifier", attribute.Styled(reader.Device.Identifier)).
-		Add("Updated At", attribute.Styled(util.TimeOrDash(appCtx, &reader.UpdatedAt))).
+		Add("Name", attribute.ValueOf(string(reader.Name))).
+		Add("Status", attribute.ValueOf(string(reader.Status))).
+		Add("Model", attribute.ValueOf(string(reader.Device.Model))).
+		Add("Identifier", attribute.ValueOf(reader.Device.Identifier)).
+		Add("Updated At", attribute.ValueOf(util.TimeOrDash(appCtx, &reader.UpdatedAt))).
 		AddOptionalString("Service Account ID", reader.ServiceAccountID).
 		Render(w)
 }
@@ -717,28 +717,28 @@ func renderReaderCheckout(appCtx *app.Context, w io.Writer, data *sumup.GetReade
 
 	details := display.NewDetailsBuilder().
 		AddID(data.CheckoutID).
-		Add("Status", attribute.Styled(string(data.Status))).
-		Add("Payment Type", attribute.Styled(string(data.PaymentType))).
-		Add("Amount", attribute.Styled(amountText)).
-		Add("Client Transaction ID", attribute.Styled(data.ClientTransactionID)).
-		Add("Created At", attribute.Styled(util.TimeOrDash(appCtx, &data.CreatedAt))).
-		Add("Updated At", attribute.Styled(util.TimeOrDash(appCtx, &data.UpdatedAt))).
-		Add("Reader Serial", attribute.Styled(data.ReaderSerialNumber)).
-		Add("Firmware", attribute.Styled(data.ReaderFirmwareVersion))
+		Add("Status", attribute.ValueOf(string(data.Status))).
+		Add("Payment Type", attribute.ValueOf(string(data.PaymentType))).
+		Add("Amount", attribute.ValueOf(amountText)).
+		Add("Client Transaction ID", attribute.ValueOf(data.ClientTransactionID)).
+		Add("Created At", attribute.ValueOf(util.TimeOrDash(appCtx, &data.CreatedAt))).
+		Add("Updated At", attribute.ValueOf(util.TimeOrDash(appCtx, &data.UpdatedAt))).
+		Add("Reader Serial", attribute.ValueOf(data.ReaderSerialNumber)).
+		Add("Firmware", attribute.ValueOf(data.ReaderFirmwareVersion))
 	if cardType := data.CardType.Value(); cardType != nil {
-		details.Add("Card Type", attribute.Styled(string(*cardType)))
+		details.Add("Card Type", attribute.ValueOf(string(*cardType)))
 	}
 	if installments := data.Installments.Value(); installments != nil {
-		details.Add("Installments", attribute.Styled(*installments))
+		details.Add("Installments", attribute.ValueOf(*installments))
 	}
 	if paymentStatus := data.PaymentStatus.Value(); paymentStatus != nil {
-		details.Add("Payment Status", attribute.Styled(*paymentStatus))
+		details.Add("Payment Status", attribute.ValueOf(*paymentStatus))
 	}
 	if reason := data.PaymentFailureReason.Value(); reason != nil && *reason != "" {
-		details.Add("Failure Reason", attribute.Styled(*reason))
+		details.Add("Failure Reason", attribute.ValueOf(*reason))
 	}
 	if validUntil := data.ValidUntil.Value(); validUntil != nil {
-		details.Add("Valid Until", attribute.Styled(util.TimeOrDash(appCtx, validUntil)))
+		details.Add("Valid Until", attribute.ValueOf(util.TimeOrDash(appCtx, validUntil)))
 	}
 
 	return details.Render(w)

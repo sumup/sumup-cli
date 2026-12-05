@@ -18,7 +18,7 @@ func TestRenderRefundResult(t *testing.T) {
 		err := renderRefundResult(appCtx)
 
 		require.NoError(t, err)
-		assert.Equal(t, "✓ Transaction refunded\n", statusOut.String())
+		assert.Equal(t, "Success: Transaction refunded\n", statusOut.String())
 	})
 
 	t.Run("prints json acknowledgement when requested", func(t *testing.T) {

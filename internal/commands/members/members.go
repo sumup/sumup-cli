@@ -410,12 +410,12 @@ func renderMember(appCtx *app.Context, w io.Writer, member *sumup.Member) error 
 
 	details := []attribute.KeyValue{
 		attribute.ID(member.ID),
-		attribute.Attribute("Email", attribute.Styled(memberEmail(*member))),
-		attribute.Attribute("Roles", attribute.Styled(memberRoles(member.Roles))),
-		attribute.Attribute("Status", attribute.Styled(membershipStatusLabel(member.Status))),
-		attribute.Attribute("Nickname", attribute.Styled(memberNickname(member))),
-		attribute.Attribute("Created At", attribute.Styled(util.TimeOrDash(appCtx, &member.CreatedAt))),
-		attribute.Attribute("Updated At", attribute.Styled(util.TimeOrDash(appCtx, &member.UpdatedAt))),
+		attribute.Attribute("Email", attribute.ValueOf(memberEmail(*member))),
+		attribute.Attribute("Roles", attribute.ValueOf(memberRoles(member.Roles))),
+		attribute.Attribute("Status", attribute.ValueOf(membershipStatusLabel(member.Status))),
+		attribute.Attribute("Nickname", attribute.ValueOf(memberNickname(member))),
+		attribute.Attribute("Created At", attribute.ValueOf(util.TimeOrDash(appCtx, &member.CreatedAt))),
+		attribute.Attribute("Updated At", attribute.ValueOf(util.TimeOrDash(appCtx, &member.UpdatedAt))),
 	}
 
 	return display.DataList(w, details)

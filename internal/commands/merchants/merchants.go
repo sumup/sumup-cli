@@ -148,15 +148,15 @@ func renderMerchant(appCtx *app.Context, merchant *sumup.Merchant) error {
 	}
 
 	details := []attribute.KeyValue{
-		attribute.Attribute("Merchant Code", attribute.Styled(merchant.MerchantCode)),
+		attribute.Attribute("Merchant Code", attribute.ValueOf(merchant.MerchantCode)),
 		attribute.OptionalString("Alias", merchant.Alias),
-		attribute.Attribute("Country", attribute.Styled(merchant.Country)),
-		attribute.Attribute("Default Currency", attribute.Styled(merchant.DefaultCurrency)),
-		attribute.Attribute("Default Locale", attribute.Styled(merchant.DefaultLocale)),
-		attribute.Attribute("Sandbox", attribute.Styled(util.BoolLabel(merchant.Sandbox))),
+		attribute.Attribute("Country", attribute.ValueOf(merchant.Country)),
+		attribute.Attribute("Default Currency", attribute.ValueOf(merchant.DefaultCurrency)),
+		attribute.Attribute("Default Locale", attribute.ValueOf(merchant.DefaultLocale)),
+		attribute.Attribute("Sandbox", attribute.ValueOf(util.BoolLabel(merchant.Sandbox))),
 		attribute.OptionalString("Organization ID", merchant.OrganizationID),
-		attribute.Attribute("Created At", attribute.Styled(util.TimeOrDash(appCtx, &merchant.CreatedAt))),
-		attribute.Attribute("Updated At", attribute.Styled(util.TimeOrDash(appCtx, &merchant.UpdatedAt))),
+		attribute.Attribute("Created At", attribute.ValueOf(util.TimeOrDash(appCtx, &merchant.CreatedAt))),
+		attribute.Attribute("Updated At", attribute.ValueOf(util.TimeOrDash(appCtx, &merchant.UpdatedAt))),
 	}
 
 	if merchant.BusinessProfile != nil {
@@ -180,10 +180,10 @@ func renderPerson(w io.Writer, person *sumup.Person) error {
 		attribute.ID(person.ID),
 		attribute.OptionalString("Given Name", person.GivenName),
 		attribute.OptionalString("Family Name", person.FamilyName),
-		attribute.Attribute("Relationships", attribute.Styled(personRelationships(person))),
+		attribute.Attribute("Relationships", attribute.ValueOf(personRelationships(person))),
 		attribute.OptionalString("User ID", person.UserID),
 		attribute.Optional("Citizenship", person.Citizenship),
-		attribute.Attribute("Birthdate", attribute.Styled(personBirthdate(person))),
+		attribute.Attribute("Birthdate", attribute.ValueOf(personBirthdate(person))),
 		attribute.Optional("Phone Number", person.PhoneNumber),
 		attribute.Optional("Version", person.Version),
 		attribute.Optional("Change Status", person.ChangeStatus),

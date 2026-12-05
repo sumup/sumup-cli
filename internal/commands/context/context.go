@@ -424,6 +424,10 @@ func setContext(ctx context.Context, cmd *cli.Command) error {
 		return saveContext(appCtx, merchantCode, merchantCode)
 	}
 
+	if appCtx.JSONOutput {
+		return fmt.Errorf("provide --merchant-code when using --json with context set")
+	}
+
 	if err := message.Notify(appCtx.StatusOutput, "Fetching your sumup..."); err != nil {
 		return err
 	}

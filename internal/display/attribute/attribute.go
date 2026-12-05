@@ -1,54 +1,31 @@
 package attribute
 
-import (
-	"fmt"
+import "fmt"
 
-	"charm.land/lipgloss/v2"
-)
+type Role uint8
 
-var (
-	keyStyle = lipgloss.NewStyle().Bold(true).Faint(true)
-	idStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("#FF61F2")).Bold(true)
-)
+const Identifier Role = 1
 
 type Value struct {
-	Text  string
-	Style lipgloss.Style
-}
-
-func (v Value) String() string {
-	return v.Style.Render(v.Text)
-}
-
-func Styled[T any](v T, style ...lipgloss.Style) Value {
-	s := lipgloss.NewStyle()
-	if len(style) > 0 {
-		s = style[0]
-	}
-	return Value{
-		Text:  fmt.Sprintf("%v", v),
-		Style: s,
-	}
+	Text string
+	Role Role
 }
 
 func ID[T any](v T) KeyValue {
-	return Attribute("ID", Styled(v, idStyle))
+	return Attribute("ID", Value{Text: fmt.Sprint(v), Role: Identifier})
 }
 
 type KeyValue struct {
-	Key   Value
+	Key   string
 	Value Value
 }
 
 func Attribute(key string, value Value) KeyValue {
-	return KeyValue{
-		Key:   Styled(key, keyStyle),
-		Value: value,
-	}
+	return KeyValue{Key: key, Value: value}
 }
 
-func ValueOf[T any](v T, style ...lipgloss.Style) Value {
-	return Styled(v, style...)
+func ValueOf[T any](v T) Value {
+	return Value{Text: fmt.Sprint(v)}
 }
 
 func OptionalValue[T any](value *T) Value {
@@ -67,16 +44,10 @@ func OptionalStringValue(value *string) Value {
 
 // Optional renders the provided pointer. Missing values are displayed as "-".
 func Optional[T any](key string, value *T) KeyValue {
-	return KeyValue{
-		Key:   Styled(key, keyStyle),
-		Value: OptionalValue(value),
-	}
+	return Attribute(key, OptionalValue(value))
 }
 
 // OptionalString renders string pointers, treating nil or empty values as "-".
 func OptionalString(key string, value *string) KeyValue {
-	return KeyValue{
-		Key:   Styled(key, keyStyle),
-		Value: OptionalStringValue(value),
-	}
+	return Attribute(key, OptionalStringValue(value))
 }
