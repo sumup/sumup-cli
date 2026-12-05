@@ -51,18 +51,26 @@ Add `--help` to any command to see its options.
 Save a default merchant so you do not need to repeat `--merchant-code`:
 
 ```bash
-# Choose a merchant
+# Choose a merchant interactively
 sumup context set
 
-# Show the saved merchant
+# Save a known merchant code without prompting or calling the API
+sumup context set --merchant-code M123
+
+# Show the effective merchant and where it came from
 sumup context get
+
+# Look up the merchant through the API and include its sandbox status
+sumup --json context get --verify
 
 # Clear the saved merchant
 sumup context unset
 ```
 
-Commands that accept `--merchant-code` use the saved merchant by default.
-Pass `--merchant-code` to use a different merchant for one command.
+Commands that accept `--merchant-code` use the flag first, then
+`SUMUP_MERCHANT_CODE`, then the saved merchant. Use
+`sumup --json context get` to check the selection in scripts. The JSON
+`sandbox` field is `null` until verified or if the API omits sandbox status.
 
 ## Create a Checkout
 
