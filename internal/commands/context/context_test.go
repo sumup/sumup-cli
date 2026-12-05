@@ -19,6 +19,14 @@ import (
 )
 
 func TestNewCommand(t *testing.T) {
+	t.Run("requires a code without a terminal before contacting the API", func(t *testing.T) {
+		isolateContextConfig(t)
+		cmd, _ := newContextCommand(t, nil)
+		cmd.Metadata[app.ContextKey].(*app.Context).JSONOutput = false
+		cmd.Reader = strings.NewReader("")
+		require.ErrorContains(t, cmd.Run(t.Context(), []string{"context", "set"}), "provide --merchant-code")
+	})
+
 	t.Run("save and clear a merchant without calling the API", func(t *testing.T) {
 		isolateContextConfig(t)
 		cmd, _ := newContextCommand(t, nil)
