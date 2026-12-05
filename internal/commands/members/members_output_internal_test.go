@@ -36,7 +36,7 @@ func TestRenderDeleteMemberResult(t *testing.T) {
 		err := renderDeleteMemberResult(appCtx)
 
 		require.NoError(t, err)
-		assert.Equal(t, "✓ Member deleted\n", statusOut.String())
+		assert.Equal(t, "Success: Member deleted\n", statusOut.String())
 	})
 }
 

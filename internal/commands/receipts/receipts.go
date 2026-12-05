@@ -88,11 +88,11 @@ func renderReceipt(appCtx *app.Context, w io.Writer, receipt *sumup.Receipt) err
 				attribute.OptionalString("Code", transaction.TransactionCode),
 				attribute.OptionalString("Status", transaction.Status),
 				attribute.OptionalString("Payment Type", transaction.PaymentType),
-				attribute.Attribute("Amount", attribute.Styled(receiptAmount(transaction))),
-				attribute.Attribute("Timestamp", attribute.Styled(util.TimeOrDash(appCtx, transaction.Timestamp))),
+				attribute.Attribute("Amount", attribute.ValueOf(receiptAmount(transaction))),
+				attribute.Attribute("Timestamp", attribute.ValueOf(util.TimeOrDash(appCtx, transaction.Timestamp))),
 				attribute.OptionalString("Entry Mode", transaction.EntryMode),
 				attribute.OptionalString("Verification", transaction.VerificationMethod),
-				attribute.Attribute("Card", attribute.Styled(receiptCard(transaction))),
+				attribute.Attribute("Card", attribute.ValueOf(receiptCard(transaction))),
 			},
 		})
 	} else {
@@ -110,7 +110,7 @@ func renderReceipt(appCtx *app.Context, w io.Writer, receipt *sumup.Receipt) err
 			pairs = append(pairs, attribute.OptionalString("Code", profile.MerchantCode))
 			if address := profile.Address; address != nil {
 				if formatted := formatAddress(address); formatted != "" {
-					pairs = append(pairs, attribute.Attribute("Address", attribute.Styled(formatted)))
+					pairs = append(pairs, attribute.Attribute("Address", attribute.ValueOf(formatted)))
 				}
 			}
 			pairs = append(pairs, attribute.OptionalString("Email", profile.Email))
@@ -118,7 +118,7 @@ func renderReceipt(appCtx *app.Context, w io.Writer, receipt *sumup.Receipt) err
 			lines = append(lines, "Merchant profile unavailable")
 		}
 		if merchant.Locale != nil && *merchant.Locale != "" {
-			pairs = append(pairs, attribute.Attribute("Locale", attribute.Styled(*merchant.Locale)))
+			pairs = append(pairs, attribute.Attribute("Locale", attribute.ValueOf(*merchant.Locale)))
 		}
 		sections = append(sections, display.Section{
 			Title: "Merchant",

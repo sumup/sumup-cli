@@ -300,10 +300,10 @@ func renderRole(w io.Writer, role *sumup.Role) error {
 	}
 	return display.DataList(w, []attribute.KeyValue{
 		attribute.ID(role.ID),
-		attribute.Attribute("Name", attribute.Styled(role.Name)),
+		attribute.Attribute("Name", attribute.ValueOf(role.Name)),
 		attribute.OptionalString("Description", role.Description),
-		attribute.Attribute("Permissions", attribute.Styled(permissions)),
-		attribute.Attribute("Predefined", attribute.Styled(util.BoolLabel(&role.IsPredefined))),
+		attribute.Attribute("Permissions", attribute.ValueOf(permissions)),
+		attribute.Attribute("Predefined", attribute.ValueOf(util.BoolLabel(&role.IsPredefined))),
 	})
 }
 

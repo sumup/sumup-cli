@@ -357,7 +357,7 @@ func renderCustomer(w io.Writer, customer *sumup.Customer) error {
 	}
 
 	details := []attribute.KeyValue{
-		attribute.Attribute("Customer ID", attribute.Styled(customer.CustomerID)),
+		attribute.Attribute("Customer ID", attribute.ValueOf(customer.CustomerID)),
 	}
 	if customer.PersonalDetails == nil {
 		return display.DataList(w, details)
@@ -371,11 +371,11 @@ func renderCustomer(w io.Writer, customer *sumup.Customer) error {
 	details = append(details, attribute.OptionalString("Tax ID", personal.TaxID))
 	if personal.BirthDate != nil {
 		birthDate := personal.BirthDate.Format(time.DateOnly)
-		details = append(details, attribute.Attribute("Birth Date", attribute.Styled(birthDate)))
+		details = append(details, attribute.Attribute("Birth Date", attribute.ValueOf(birthDate)))
 	} else {
-		details = append(details, attribute.Attribute("Birth Date", attribute.Styled("-")))
+		details = append(details, attribute.Attribute("Birth Date", attribute.ValueOf("-")))
 	}
-	details = append(details, attribute.Attribute("Address", attribute.Styled(formatAddress(personal.Address))))
+	details = append(details, attribute.Attribute("Address", attribute.ValueOf(formatAddress(personal.Address))))
 	return display.DataList(w, details)
 }
 

@@ -124,7 +124,7 @@ func updateReaderSettings(ctx context.Context, cmd *cli.Command) error {
 		SuccessMessage: "Reader settings updated",
 		Details: []attribute.KeyValue{
 			attribute.ID(readerID),
-			attribute.Attribute("Status", attribute.Styled(response.Data.Status)),
+			attribute.Attribute("Status", attribute.ValueOf(response.Data.Status)),
 			attribute.Optional("Menu Lock Enabled", response.Data.MenuLock.Enabled),
 		},
 	})

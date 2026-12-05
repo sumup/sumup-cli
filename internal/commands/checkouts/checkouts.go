@@ -507,8 +507,8 @@ func renderCheckout(appCtx *app.Context, checkout *sumup.CheckoutSuccess) error 
 		details.AddID(*checkout.ID)
 	}
 	details.
-		Add("Reference", attribute.Styled(util.StringOrDefault(checkout.CheckoutReference, "-"))).
-		Add("Amount", attribute.Styled(currency.FormatPointers(checkout.Amount, checkout.Currency))).
+		Add("Reference", attribute.ValueOf(util.StringOrDefault(checkout.CheckoutReference, "-"))).
+		Add("Amount", attribute.ValueOf(currency.FormatPointers(checkout.Amount, checkout.Currency))).
 		AddOptionalString("Merchant", checkout.MerchantCode).
 		AddOptionalString("Merchant Name", checkout.MerchantName).
 		AddOptionalString("Description", checkout.Description).
@@ -516,7 +516,7 @@ func renderCheckout(appCtx *app.Context, checkout *sumup.CheckoutSuccess) error 
 		AddOptionalString("Status", enumString(checkout.Status)).
 		AddOptionalString("Transaction ID", checkout.TransactionID).
 		AddOptionalString("Transaction Code", checkout.TransactionCode).
-		Add("Created At", attribute.Styled(util.TimeOrDash(appCtx, checkout.Date)))
+		Add("Created At", attribute.ValueOf(util.TimeOrDash(appCtx, checkout.Date)))
 	return details.Render(appCtx.Output)
 }
 
@@ -529,15 +529,15 @@ func checkoutMutationDetails(appCtx *app.Context, checkout *sumup.Checkout) []at
 		details.AddID(*checkout.ID)
 	}
 	details.
-		Add("Reference", attribute.Styled(util.StringOrDefault(checkout.CheckoutReference, "N/A"))).
-		Add("Amount", attribute.Styled(currency.FormatPointers(checkout.Amount, checkout.Currency))).
+		Add("Reference", attribute.ValueOf(util.StringOrDefault(checkout.CheckoutReference, "N/A"))).
+		Add("Amount", attribute.ValueOf(currency.FormatPointers(checkout.Amount, checkout.Currency))).
 		AddOptionalString("Merchant", checkout.MerchantCode).
 		AddOptionalString("Description", checkout.Description).
 		AddOptionalString("Hosted Checkout URL", checkout.HostedCheckoutURL).
 		AddOptionalString("Status", enumString(checkout.Status))
 	if checkout.ValidUntil != nil {
 		if validUntil := checkout.ValidUntil.Value(); validUntil != nil {
-			details.Add("Valid Until", attribute.Styled(util.TimeOrDash(appCtx, validUntil)))
+			details.Add("Valid Until", attribute.ValueOf(util.TimeOrDash(appCtx, validUntil)))
 		}
 	}
 	return details.Pairs()

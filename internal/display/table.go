@@ -1,14 +1,16 @@
 package display
 
 import (
-	"fmt"
+	"cmp"
 	"io"
+	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
 	"charm.land/lipgloss/v2/table"
 
 	"github.com/sumup/sumup-cli/internal/display/attribute"
+	"github.com/sumup/sumup-cli/internal/outpututil"
 )
 
 const fallbackWidth = 120
@@ -38,21 +40,14 @@ func RenderTableWithOptions(w io.Writer, headers []string, rows [][]attribute.Va
 		return writef(w, "%s: %s\n", title, opts.EmptyText)
 	}
 
-	width, ok := terminalWidth(w)
-	if !ok {
-		width = fallbackWidth
-	}
-
-	basePadding := lipgloss.NewStyle().PaddingRight(2)
-	headerStyle := basePadding.Foreground(lipgloss.Color("#8E8E8E")).Bold(true)
-	idStyle := basePadding.Foreground(SumUpPink).Bold(true)
-	defaultStyle := basePadding
-
-	identifierColumns := make(map[int]struct{}, len(opts.IdentifierColumns))
-	for _, idx := range opts.IdentifierColumns {
-		if idx >= 0 && idx < len(headers) {
-			identifierColumns[idx] = struct{}{}
-		}
+	out := writerOrStdout(w)
+	capabilities := outpututil.DetectTerminal(out)
+	baseStyle := lipgloss.NewStyle().PaddingRight(2)
+	headerStyle := baseStyle
+	idStyle := baseStyle
+	if capabilities.Styled {
+		headerStyle = baseStyle.Foreground(lipgloss.Color("#8E8E8E")).Bold(true)
+		idStyle = baseStyle.Inherit(identifierStyle)
 	}
 
 	stringRows := make([][]string, len(rows))
@@ -74,30 +69,26 @@ func RenderTableWithOptions(w io.Writer, headers []string, rows [][]attribute.Va
 		BorderHeader(false).
 		Headers(headers...).
 		Rows(stringRows...).
-		Width(width).
+		Width(cmp.Or(capabilities.Width, fallbackWidth)).
 		Wrap(false).
 		StyleFunc(func(row, col int) lipgloss.Style {
 			if row == table.HeaderRow {
 				return headerStyle
 			}
-			style := defaultStyle
-			if rowIndex := row - 1; rowIndex >= 0 && rowIndex < len(rows) && col >= 0 && col < len(rows[rowIndex]) {
-				style = style.Inherit(rows[rowIndex][col].Style)
+			if slices.Contains(opts.IdentifierColumns, col) {
+				return idStyle
 			}
-			if _, ok := identifierColumns[col]; ok {
-				style = style.Inherit(idStyle)
+			if row < len(rows) && col < len(rows[row]) && rows[row][col].Role == attribute.Identifier {
+				return idStyle
 			}
-			return style
+			return baseStyle
 		})
 
-	out := writerOrStdout(w)
 	if strings.TrimSpace(opts.Title) != "" {
-		if _, err := fmt.Fprintln(out, opts.Title); err != nil {
+		if err := writeln(out, opts.Title); err != nil {
 			return err
 		}
 	}
-	if _, err := fmt.Fprintln(out, t.Render()); err != nil {
-		return err
-	}
-	return nil
+	_, err := lipgloss.Fprintln(out, t.Render())
+	return err
 }

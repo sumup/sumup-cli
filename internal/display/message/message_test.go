@@ -18,7 +18,7 @@ func TestSuccessWritesToProvidedWriterWithoutANSIForBuffers(t *testing.T) {
 		err := message.Success(&out, "created %s", "reader")
 
 		require.NoError(t, err)
-		assert.Equal(t, "✓ created reader\n", out.String())
+		assert.Equal(t, "Success: created reader\n", out.String())
 	})
 }
 
