@@ -3,12 +3,25 @@ package context
 import (
 	"testing"
 
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	sumup "github.com/sumup/sumup-go"
 )
 
 func TestModelUpdate(t *testing.T) {
+	t.Run("accepts q in the search field", func(t *testing.T) {
+		input := textinput.New()
+		input.Focus()
+		picker := model{searching: true, searchInput: input}
+		updated, _ := picker.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
+		got, ok := updated.(model)
+		require.True(t, ok)
+		assert.Equal(t, "q", got.searchInput.Value())
+	})
+
 	t.Run("ignores stale search results", func(t *testing.T) {
 		currentItems := []sumup.Membership{{Resource: sumup.MembershipResource{ID: "current"}}}
 		m := model{
