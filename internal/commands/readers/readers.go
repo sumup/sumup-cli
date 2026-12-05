@@ -32,11 +32,7 @@ func NewCommand() *cli.Command {
 				Usage:  "List paired readers for a merchant.",
 				Action: listReaders,
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code whose readers should be listed. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code whose readers should be listed."),
 				},
 			}),
 			apicommands.Bind("CreateReader", &cli.Command{
@@ -44,11 +40,7 @@ func NewCommand() *cli.Command {
 				Usage:  "Pair a new reader with the merchant account.",
 				Action: addReader,
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code that will own the new reader. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code that will own the new reader."),
 					&cli.StringFlag{
 						Name:     "pairing-code",
 						Usage:    "Pairing code shown on the physical device.",
@@ -67,11 +59,7 @@ func NewCommand() *cli.Command {
 				Action:    deleteReader,
 				ArgsUsage: "<reader-id>",
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code that owns the reader. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code that owns the reader."),
 				},
 			}),
 			apicommands.Bind("GetReaderStatus", &cli.Command{
@@ -80,11 +68,7 @@ func NewCommand() *cli.Command {
 				Action:    readerStatus,
 				ArgsUsage: "<reader-id>",
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code that owns the reader. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code that owns the reader."),
 				},
 			}),
 			apicommands.Bind("GetReader", &cli.Command{
@@ -93,11 +77,7 @@ func NewCommand() *cli.Command {
 				Action:    getReader,
 				ArgsUsage: "<reader-id>",
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code that owns the reader. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code that owns the reader."),
 					&cli.StringFlag{
 						Name:  "if-modified-since",
 						Usage: "Optional If-Modified-Since query value.",
@@ -110,11 +90,7 @@ func NewCommand() *cli.Command {
 				Action:    updateReader,
 				ArgsUsage: "<reader-id>",
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code that owns the reader. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code that owns the reader."),
 					&cli.StringFlag{
 						Name:     "name",
 						Usage:    "Updated reader name.",
@@ -128,11 +104,7 @@ func NewCommand() *cli.Command {
 				Action:    terminateCheckout,
 				ArgsUsage: "<reader-id>",
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code that owns the reader. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code that owns the reader."),
 				},
 			}),
 			apicommands.Bind("CreateReaderCheckout", &cli.Command{
@@ -141,11 +113,7 @@ func NewCommand() *cli.Command {
 				Action:    readerCheckout,
 				ArgsUsage: "<reader-id>",
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code that owns the reader. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code that owns the reader."),
 					&cli.StringFlag{
 						Name:     "amount",
 						Usage:    "Amount to charge, expressed in major units (for example 14.99).",
@@ -209,11 +177,7 @@ func NewCommand() *cli.Command {
 				Action:    goReaderCheckout,
 				ArgsUsage: "<reader-id>",
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code that owns the reader. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code that owns the reader."),
 					&cli.StringFlag{
 						Name:     "amount",
 						Usage:    "Amount to charge, expressed in major units (for example 14.99).",
@@ -254,11 +218,7 @@ func NewCommand() *cli.Command {
 				Action:    getReaderCheckout,
 				ArgsUsage: "<reader-id> <checkout-id>",
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code that owns the reader. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code that owns the reader."),
 				},
 			}),
 		},

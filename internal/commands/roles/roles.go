@@ -28,7 +28,7 @@ func NewCommand() *cli.Command {
 				Usage:  "List available roles.",
 				Action: listRoles,
 				Flags: []cli.Flag{
-					merchantCodeFlag("Merchant code whose roles should be listed. Falls back to context."),
+					app.MerchantFlag("Merchant code whose roles should be listed."),
 				},
 			}),
 			apicommands.Bind("CreateMerchantRole", &cli.Command{
@@ -36,7 +36,7 @@ func NewCommand() *cli.Command {
 				Usage:  "Create a custom role.",
 				Action: createRole,
 				Flags: []cli.Flag{
-					merchantCodeFlag("Merchant code that will own the role. Falls back to context."),
+					app.MerchantFlag("Merchant code that will own the role."),
 					&cli.StringFlag{
 						Name:     "name",
 						Usage:    "User-defined role name.",
@@ -59,7 +59,7 @@ func NewCommand() *cli.Command {
 				Action:    getRole,
 				ArgsUsage: "<role-id>",
 				Flags: []cli.Flag{
-					merchantCodeFlag("Merchant code that owns the role. Falls back to context."),
+					app.MerchantFlag("Merchant code that owns the role."),
 				},
 			}),
 			apicommands.Bind("UpdateMerchantRole", &cli.Command{
@@ -68,7 +68,7 @@ func NewCommand() *cli.Command {
 				Action:    updateRole,
 				ArgsUsage: "<role-id>",
 				Flags: []cli.Flag{
-					merchantCodeFlag("Merchant code that owns the role. Falls back to context."),
+					app.MerchantFlag("Merchant code that owns the role."),
 					&cli.StringFlag{
 						Name:  "name",
 						Usage: "Updated role name.",
@@ -89,18 +89,10 @@ func NewCommand() *cli.Command {
 				Action:    deleteRole,
 				ArgsUsage: "<role-id>",
 				Flags: []cli.Flag{
-					merchantCodeFlag("Merchant code that owns the role. Falls back to context."),
+					app.MerchantFlag("Merchant code that owns the role."),
 				},
 			}),
 		},
-	}
-}
-
-func merchantCodeFlag(usage string) cli.Flag {
-	return &cli.StringFlag{
-		Name:    "merchant-code",
-		Usage:   usage,
-		Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
 	}
 }
 

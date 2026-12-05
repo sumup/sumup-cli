@@ -46,10 +46,7 @@ func NewCommand() *cli.Command {
 }
 
 func merchantFlag() cli.Flag {
-	return &cli.StringFlag{
-		Name: "merchant-code", Usage: "Merchant code that owns the sales. Falls back to context.",
-		Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-	}
+	return app.MerchantFlag("Merchant code that owns the sales.")
 }
 
 func pageFlags() []cli.Flag {

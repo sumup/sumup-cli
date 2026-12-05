@@ -24,11 +24,7 @@ func NewCommand() *cli.Command {
 				Usage:  "Create a merchant token for the requested actions. Requires --json to output the access token.",
 				Action: createToken,
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code to create a token for. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code to create a token for."),
 					&cli.StringSliceFlag{
 						Name:     "action",
 						Usage:    "Action to allow (checkout). Repeat for multiple actions.",

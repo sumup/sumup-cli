@@ -28,11 +28,7 @@ func NewCommand() *cli.Command {
 				Usage:  "List transactions for a merchant.",
 				Action: listTransactions,
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code whose transactions should be listed. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code whose transactions should be listed."),
 					&cli.IntFlag{
 						Name:  "limit",
 						Usage: "Maximum number of transactions to return.",
@@ -89,11 +85,7 @@ func NewCommand() *cli.Command {
 				Action:    getTransaction,
 				ArgsUsage: "[transaction-id]",
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code that owns the transaction. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code that owns the transaction."),
 					&cli.StringFlag{
 						Name:  "internal-id",
 						Usage: "Lookup by internal transaction ID.",
@@ -118,11 +110,7 @@ func NewCommand() *cli.Command {
 				Action:    refundTransaction,
 				ArgsUsage: "<transaction-id>",
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code that owns the transaction. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code that owns the transaction."),
 					&cli.IntFlag{
 						Name:   "amount",
 						Usage:  "Optional partial refund amount in minor units (for example, 500 for EUR 5.00).",
