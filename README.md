@@ -46,11 +46,9 @@ sumup checkouts create --help
 
 Add `--help` to any command to see its options.
 
-Use the bundled OpenAPI catalog to map operations to commands and inspect their API parameters:
+Look up an OpenAPI operation ID to find its CLI command and API parameters:
 
 ```bash
-sumup api list
-sumup api list checkouts
 sumup api describe GetCheckout
 ```
 

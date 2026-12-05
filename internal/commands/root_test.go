@@ -25,17 +25,10 @@ func TestNewRoot(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", dir)
 	t.Setenv("APPDATA", dir)
 
-	t.Run("discovers commands from the running tree", func(t *testing.T) {
+	t.Run("describes an API operation and its CLI command", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		root := commands.NewRoot(strings.NewReader(""), &stdout, &stderr)
 
-		require.NoError(t, root.Run(t.Context(), []string{"sumup", "--json", "api", "list", "readers settings get"}))
-		assert.Contains(t, stdout.String(), `"command": "sumup readers settings get"`)
-		assert.NotContains(t, stdout.String(), `"command": "sumup checkouts get"`)
-		assert.Empty(t, stderr.String())
-
-		stdout.Reset()
-		root = commands.NewRoot(strings.NewReader(""), &stdout, &stderr)
 		require.NoError(t, root.Run(t.Context(), []string{"sumup", "api", "describe", "GetCheckout"}))
 		assert.Contains(t, stdout.String(), "GET /v0.1/checkouts/{checkout_id}")
 		assert.Contains(t, stdout.String(), "sumup checkouts get --help")
