@@ -2,6 +2,7 @@ package commands
 
 import (
 	"context"
+	"errors"
 	"io"
 
 	sumupclient "github.com/sumup/sumup-go/client"
@@ -9,11 +10,12 @@ import (
 
 	"github.com/sumup/sumup-cli/internal/app"
 	"github.com/sumup/sumup-cli/internal/buildinfo"
+	"github.com/sumup/sumup-cli/internal/display/message"
 )
 
 // NewRoot creates the SumUp command tree with the supplied standard streams.
 func NewRoot(stdin io.Reader, stdout, stderr io.Writer) *cli.Command {
-	return &cli.Command{
+	root := &cli.Command{
 		Name:                  "sumup",
 		Reader:                stdin,
 		Writer:                stdout,
@@ -46,22 +48,39 @@ func NewRoot(stdin io.Reader, stdout, stderr io.Writer) *cli.Command {
 			},
 		},
 		Metadata: map[string]any{},
+		// Run owns diagnostics and exit codes, including CLI framework errors.
+		ExitErrHandler: func(context.Context, *cli.Command, error) {},
 		Before: func(ctx context.Context, cmd *cli.Command) (context.Context, error) {
-			appCtx, err := app.NewContext(
+			root := cmd.Root()
+			root.Metadata[app.ContextKey] = app.NewContext(
 				cmd.String("api-key"),
 				cmd.String("base-url"),
 				cmd.Bool("json"),
 				cmd.Bool("exact-timestamps"),
+				root.Writer,
+				root.ErrWriter,
 			)
-			if err != nil {
-				return ctx, err
-			}
-			root := cmd.Root()
-			appCtx.Output = root.Writer
-			appCtx.StatusOutput = root.ErrWriter
-			root.Metadata[app.ContextKey] = appCtx
 			return ctx, nil
 		},
 		Commands: All(),
 	}
+	configureUsageErrors(root)
+	return root
+}
+
+// Run executes the root command and returns its process exit code.
+func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	root := NewRoot(stdin, stdout, stderr)
+	err := root.Run(ctx, args)
+	if err == nil {
+		return 0
+	}
+
+	if err.Error() != "" {
+		_ = message.Error(root.ErrWriter, "%v", err)
+	}
+	if exitErr, ok := errors.AsType[cli.ExitCoder](err); ok {
+		return exitErr.ExitCode()
+	}
+	return 1
 }

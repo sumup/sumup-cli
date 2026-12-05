@@ -18,8 +18,7 @@ func DataList(w io.Writer, pairs []attribute.KeyValue) error {
 		return nil
 	}
 
-	out := writerOrStdout(w)
-	capabilities := outpututil.DetectTerminal(out)
+	capabilities := outpututil.DetectTerminal(w)
 	var rendered strings.Builder
 	for _, pair := range pairs {
 		if strings.TrimSpace(pair.Key) == "" {
@@ -37,6 +36,6 @@ func DataList(w io.Writer, pairs []attribute.KeyValue) error {
 	if rendered.Len() == 0 {
 		return nil
 	}
-	_, err := lipgloss.Fprint(out, rendered.String())
+	_, err := lipgloss.Fprint(w, rendered.String())
 	return err
 }

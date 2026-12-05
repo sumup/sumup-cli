@@ -1,30 +1,12 @@
 package outpututil
 
 import (
-	"fmt"
 	"io"
 	"os"
 	"strings"
 
 	"golang.org/x/term"
 )
-
-func WriterOrDefault(w, fallback io.Writer) io.Writer {
-	if w == nil {
-		return fallback
-	}
-	return w
-}
-
-func Fprintln(w, fallback io.Writer, args ...any) error {
-	_, err := fmt.Fprintln(WriterOrDefault(w, fallback), args...)
-	return err
-}
-
-func Fprintf(w, fallback io.Writer, format string, args ...any) error {
-	_, err := fmt.Fprintf(WriterOrDefault(w, fallback), format, args...)
-	return err
-}
 
 // Terminal describes the presentation capabilities of an output stream.
 type Terminal struct {

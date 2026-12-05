@@ -1,4 +1,4 @@
-package main
+package commands
 
 import (
 	"context"
@@ -16,7 +16,6 @@ func configureUsageErrors(cmd *cli.Command) {
 
 func printUsageError(_ context.Context, cmd *cli.Command, err error, isSubcommand bool) error {
 	root := cmd.Root()
-	_, _ = fmt.Fprintf(root.ErrWriter, "Incorrect Usage: %s\n\n", err)
 
 	// urfave/cli prints help with the root writer. Redirect only help shown
 	// automatically after a usage error, leaving explicitly requested help on stdout.
@@ -28,5 +27,5 @@ func printUsageError(_ context.Context, cmd *cli.Command, err error, isSubcomman
 	} else {
 		_ = cli.ShowRootCommandHelp(cmd)
 	}
-	return err
+	return fmt.Errorf("incorrect usage: %w", err)
 }

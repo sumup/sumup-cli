@@ -4,9 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
-
-	"github.com/sumup/sumup-cli/internal/outpututil"
 )
 
 // PrintJSON renders the value as pretty JSON.
@@ -18,14 +15,12 @@ func PrintJSON(w io.Writer, v any) error {
 	return writeln(w, string(data))
 }
 
-func writerOrStdout(w io.Writer) io.Writer {
-	return outpututil.WriterOrDefault(w, os.Stdout)
-}
-
 func writeln(w io.Writer, args ...any) error {
-	return outpututil.Fprintln(w, os.Stdout, args...)
+	_, err := fmt.Fprintln(w, args...)
+	return err
 }
 
 func writef(w io.Writer, format string, args ...any) error {
-	return outpututil.Fprintf(w, os.Stdout, format, args...)
+	_, err := fmt.Fprintf(w, format, args...)
+	return err
 }

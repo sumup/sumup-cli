@@ -3,7 +3,6 @@ package message
 import (
 	"fmt"
 	"io"
-	"os"
 
 	"charm.land/lipgloss/v2"
 
@@ -31,8 +30,7 @@ func Error(w io.Writer, format string, args ...any) error {
 }
 
 func print(w io.Writer, label, symbol, color, format string, args ...any) error {
-	out := outpututil.WriterOrDefault(w, os.Stderr)
-	capabilities := outpututil.DetectTerminal(out)
+	capabilities := outpututil.DetectTerminal(w)
 	if len(args) > 0 {
 		format = fmt.Sprintf(format, args...)
 	}
@@ -46,6 +44,6 @@ func print(w io.Writer, label, symbol, color, format string, args ...any) error 
 		line = lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Render(line)
 	}
 
-	_, err := lipgloss.Fprintln(out, line)
+	_, err := lipgloss.Fprintln(w, line)
 	return err
 }
