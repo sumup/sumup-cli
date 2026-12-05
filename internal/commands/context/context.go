@@ -446,6 +446,10 @@ func setContext(ctx context.Context, cmd *cli.Command) error {
 	searchInput.Placeholder = "Type to filter..."
 	searchInput.CharLimit = 50
 
+	options := []tea.ProgramOption{tea.WithContext(ctx), tea.WithOutput(appCtx.Output)}
+	if input := cmd.Root().Reader; input != os.Stdin {
+		options = append(options, tea.WithInput(input))
+	}
 	p := tea.NewProgram(model{
 		client:          appCtx.Client,
 		ctx:             ctx,
@@ -455,7 +459,7 @@ func setContext(ctx context.Context, cmd *cli.Command) error {
 		},
 		displayed:   response.Items,
 		searchInput: searchInput,
-	})
+	}, options...)
 	result, err := p.Run()
 	if err != nil {
 		return fmt.Errorf("run interactive selection: %w", err)
@@ -504,19 +508,11 @@ func getContext(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	selection := merchantContext{Source: "none"}
-	envCode, envSet := os.LookupEnv("SUMUP_MERCHANT_CODE")
-	switch {
-	case cmd.IsSet("merchant-code"):
-		selection.MerchantCode = strings.TrimSpace(cmd.String("merchant-code"))
-		selection.Source = "--merchant-code"
-	case envSet:
-		selection.MerchantCode = strings.TrimSpace(envCode)
-		selection.Source = "SUMUP_MERCHANT_CODE"
-	case appCtx.MerchantCode != "":
-		selection.MerchantCode = appCtx.MerchantCode
-		selection.Source = "config"
+	merchantSelection, err := app.ResolveMerchant(cmd, "merchant-code")
+	if err != nil {
+		return err
 	}
+	selection := merchantContext{MerchantCode: merchantSelection.Code, Source: merchantSelection.Source}
 
 	if selection.MerchantCode == "" && selection.Source != "none" {
 		return fmt.Errorf("%s cannot be empty", selection.Source)

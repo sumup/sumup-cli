@@ -55,7 +55,10 @@ func TestCommandsCoverOpenAPICatalog(t *testing.T) {
 
 	commandsByOperation := make(map[string][]string)
 	unbound := make([]string, 0)
-	walkLeafCommands(All(), func(path string, command *cli.Command) {
+	walkCommands(All(), func(path string, command *cli.Command) {
+		if len(command.Commands) != 0 {
+			return
+		}
 		group, _, _ := strings.Cut(path, " ")
 		if _, ok := apiGroups[group]; !ok {
 			return
@@ -99,22 +102,4 @@ func TestCommandsCoverOpenAPICatalog(t *testing.T) {
 	require.Empty(t, duplicates, "OpenAPI operations exposed by more than one CLI command")
 	require.Empty(t, exposedUnsupported, "unsupported OpenAPI operations exposed by a CLI command")
 	assert.Empty(t, missing, "SDK operations without a CLI command")
-}
-
-func walkLeafCommands(commands []*cli.Command, visit func(string, *cli.Command)) {
-	var walk func([]string, *cli.Command)
-	walk = func(parents []string, command *cli.Command) {
-		path := append(parents, command.Name)
-		if len(command.Commands) == 0 {
-			visit(strings.Join(path, " "), command)
-			return
-		}
-		for _, child := range command.Commands {
-			walk(path, child)
-		}
-	}
-
-	for _, command := range commands {
-		walk(nil, command)
-	}
 }

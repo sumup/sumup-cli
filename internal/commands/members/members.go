@@ -29,11 +29,7 @@ func NewCommand() *cli.Command {
 				Usage:  "List members attached to a merchant resource.",
 				Action: listMembers,
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code whose members should be listed. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code whose members should be listed."),
 					&cli.IntFlag{
 						Name:  "offset",
 						Usage: "Offset of the first member to return.",
@@ -69,11 +65,7 @@ func NewCommand() *cli.Command {
 				Usage:  "Create a merchant member.",
 				Action: createMember,
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code for the new member. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code for the new member."),
 					&cli.StringFlag{
 						Name:     "email",
 						Usage:    "Email for the new member.",
@@ -101,11 +93,7 @@ func NewCommand() *cli.Command {
 				Action:    getMember,
 				ArgsUsage: "<member-id>",
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code that owns the member. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code that owns the member."),
 				},
 			}),
 			apicommands.Bind("UpdateMerchantMember", &cli.Command{
@@ -114,11 +102,7 @@ func NewCommand() *cli.Command {
 				Action:    updateMember,
 				ArgsUsage: "<member-id>",
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code that owns the member. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code that owns the member."),
 					&cli.StringSliceFlag{
 						Name:  "role",
 						Usage: "Roles to assign to the member (repeat flag for multiple roles).",
@@ -139,11 +123,7 @@ func NewCommand() *cli.Command {
 				Action:    deleteMember,
 				ArgsUsage: "<member-id>",
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code whose member should be removed. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code whose member should be removed."),
 				},
 			}),
 		},

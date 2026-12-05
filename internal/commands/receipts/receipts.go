@@ -28,11 +28,7 @@ func NewCommand() *cli.Command {
 				Action:    getReceipt,
 				ArgsUsage: "<transaction-id>",
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code that owns the transaction. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code that owns the transaction."),
 					&cli.IntFlag{
 						Name:  "transaction-event-id",
 						Usage: "Transaction event ID for refund sumup.",

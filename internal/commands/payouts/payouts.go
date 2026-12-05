@@ -28,11 +28,7 @@ func NewCommand() *cli.Command {
 				Usage:  "List payouts for a merchant.",
 				Action: listPayouts,
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code whose payouts should be listed. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code whose payouts should be listed."),
 					&cli.StringFlag{
 						Name:     "start-date",
 						Usage:    "Start date (inclusive) in YYYY-MM-DD format.",

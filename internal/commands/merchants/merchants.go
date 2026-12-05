@@ -28,7 +28,7 @@ func NewCommand() *cli.Command {
 				Usage:  "Get merchant information.",
 				Action: getMerchant,
 				Flags: []cli.Flag{
-					merchantCodeFlag("Merchant code to retrieve information for. Falls back to context."),
+					app.MerchantFlag("Merchant code to retrieve information for."),
 				},
 			}),
 			{
@@ -40,7 +40,7 @@ func NewCommand() *cli.Command {
 						Usage:  "List people associated with a merchant.",
 						Action: listPersons,
 						Flags: []cli.Flag{
-							merchantCodeFlag("Merchant code whose people should be listed. Falls back to context."),
+							app.MerchantFlag("Merchant code whose people should be listed."),
 						},
 					}),
 					apicommands.Bind("GetPerson", &cli.Command{
@@ -49,20 +49,12 @@ func NewCommand() *cli.Command {
 						ArgsUsage: "<person-id>",
 						Action:    getPerson,
 						Flags: []cli.Flag{
-							merchantCodeFlag("Merchant code associated with the person. Falls back to context."),
+							app.MerchantFlag("Merchant code associated with the person."),
 						},
 					}),
 				},
 			},
 		},
-	}
-}
-
-func merchantCodeFlag(usage string) cli.Flag {
-	return &cli.StringFlag{
-		Name:    "merchant-code",
-		Usage:   usage,
-		Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
 	}
 }
 

@@ -90,30 +90,54 @@ func GetAppContext(cmd *cli.Command) (*Context, error) {
 	return appCtx, nil
 }
 
-// GetMerchantCode retrieves the merchant code from the command flag,
-// falling back to the stored context if the flag is not set.
-func GetMerchantCode(cmd *cli.Command, flagName string) (string, error) {
+const merchantCodeEnv = "SUMUP_MERCHANT_CODE"
+
+// MerchantFlag defines the merchant override accepted by resource commands.
+func MerchantFlag(usage string) *cli.StringFlag {
+	return &cli.StringFlag{
+		Name:  "merchant-code",
+		Usage: usage + " Falls back to " + merchantCodeEnv + " and then the saved context.",
+	}
+}
+
+type MerchantSelection struct {
+	Code   string
+	Source string
+}
+
+// ResolveMerchant returns the selected merchant, including its source.
+// An explicitly empty override is reported with its source and shadows the saved default.
+func ResolveMerchant(cmd *cli.Command, flagName string) (MerchantSelection, error) {
 	if cmd.IsSet(flagName) {
-		merchantCode := strings.TrimSpace(cmd.String(flagName))
-		if merchantCode == "" {
-			return "", errors.New("merchant code is required. Provide --merchant-code flag or set context with 'sumup context set'")
-		}
-		return merchantCode, nil
+		return MerchantSelection{Code: strings.TrimSpace(cmd.String(flagName)), Source: "--" + flagName}, nil
+	}
+	if code, ok := os.LookupEnv(merchantCodeEnv); ok {
+		return MerchantSelection{Code: strings.TrimSpace(code), Source: merchantCodeEnv}, nil
 	}
 
-	appCtx, err := GetAppContext(cmd)
-	switch {
-	case err == nil && appCtx.MerchantCode != "":
-		return appCtx.MerchantCode, nil
-	case err != nil:
-		merchantCode, loadErr := config.GetCurrentMerchantCode()
-		if loadErr != nil {
-			return "", fmt.Errorf("failed to load merchant context: %w", loadErr)
-		}
-		if merchantCode != "" {
-			return merchantCode, nil
+	var code string
+	if appCtx, err := GetAppContext(cmd); err == nil {
+		code = appCtx.MerchantCode
+	} else {
+		code, err = config.GetCurrentMerchantCode()
+		if err != nil {
+			return MerchantSelection{}, fmt.Errorf("failed to load merchant context: %w", err)
 		}
 	}
+	if code != "" {
+		return MerchantSelection{Code: code, Source: "config"}, nil
+	}
+	return MerchantSelection{Source: "none"}, nil
+}
 
-	return "", errors.New("merchant code is required. Provide --merchant-code flag or set context with 'sumup context set'")
+// GetMerchantCode resolves the merchant and requires a non-empty code.
+func GetMerchantCode(cmd *cli.Command, flagName string) (string, error) {
+	selection, err := ResolveMerchant(cmd, flagName)
+	if err != nil {
+		return "", err
+	}
+	if selection.Code == "" {
+		return "", errors.New("merchant code is required. Provide --merchant-code flag or set context with 'sumup context set'")
+	}
+	return selection.Code, nil
 }

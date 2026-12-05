@@ -14,18 +14,18 @@ const operationIDMetadataKey = "sumup.openapi.operation-id"
 
 // Parameter describes an OpenAPI operation parameter.
 type Parameter struct {
-	Name        string
-	Location    string
-	Description string
-	Type        string
-	Format      string
-	Required    bool
+	Name        string `json:"name"`
+	Location    string `json:"location"`
+	Description string `json:"description,omitempty"`
+	Type        string `json:"type,omitempty"`
+	Format      string `json:"format,omitempty"`
+	Required    bool   `json:"required"`
 }
 
 // RequestBody describes the JSON request body accepted by an operation.
 type RequestBody struct {
-	Schema   string
-	Required bool
+	Schema   string `json:"schema,omitempty"`
+	Required bool   `json:"required"`
 }
 
 // Operation describes one SDK method generated from an OpenAPI operation.

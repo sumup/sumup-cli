@@ -59,11 +59,7 @@ func NewCommand() *cli.Command {
 						Usage:    fmt.Sprintf("Currency for the checkout amount. Supported: %s", strings.Join(currency.Supported(), ", ")),
 						Required: true,
 					},
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code that owns the checkout. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code that owns the checkout."),
 					&cli.StringFlag{
 						Name:  "description",
 						Usage: "Short description that will appear in the dashboard.",
@@ -168,11 +164,7 @@ func NewCommand() *cli.Command {
 				Usage:  "List available payment methods for a merchant.",
 				Action: listPaymentMethods,
 				Flags: []cli.Flag{
-					&cli.StringFlag{
-						Name:    "merchant-code",
-						Usage:   "Merchant code that owns the checkout. Falls back to context.",
-						Sources: cli.EnvVars("SUMUP_MERCHANT_CODE"),
-					},
+					app.MerchantFlag("Merchant code that owns the checkout."),
 					&cli.StringFlag{
 						Name:  "amount",
 						Usage: "Optional amount filter.",
