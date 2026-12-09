@@ -19,7 +19,8 @@ var Operations = []Operation{
 		Path:        "/v0.1/checkouts",
 		Summary:     "Create a checkout",
 		Description: "Creates a payment checkout for the specified merchant, amount, and currency. Supply a `checkout_reference` to identify the payment attempt in your own systems. Creating a checkout does not charge a payment instrument.\n\nSet `hosted_checkout.enabled` to `true` to receive a [Hosted Checkout](https://developer.sumup.com/online-payments/checkouts/hosted-checkout/) URL where the customer can complete the payment.\nUse `redirect_url` for redirect-based payment and 3DS flows. If `return_url` is provided, SumUp sends processing updates to that backend callback URL.\n\nComplete the payment through [Hosted Checkout](https://developer.sumup.com/online-payments/checkouts/hosted-checkout/) or the [Payment Widget](https://developer.sumup.com/online-payments/checkouts/card-widget).",
-		RequestBody: &RequestBody{Schema: "CheckoutCreateRequest", Required: true},
+		Scopes:      [][]string{[]string{"payments"}, []string{"checkouts.write"}},
+		RequestBody: &RequestBody{Schema: "CheckoutCreateRequest", Required: true, Description: "Details for creating a checkout resource.", JSONSchema: []byte("{\"$defs\":{\"CheckoutCreateRequest\":{\"description\":\"Request body for creating a checkout before processing payment. Define the payment amount, currency, merchant, and optional customer or redirect behavior here.\",\"properties\":{\"amount\":{\"description\":\"Amount to be charged to the payer, expressed in major units.\",\"example\":10.1,\"format\":\"float\",\"type\":\"number\"},\"checkout_reference\":{\"description\":\"Merchant-defined reference for the new checkout, up to 64 characters. Use it to correlate the checkout with an order or payment attempt in your own system. If a checkout already exists for the supplied unique parameters, creation returns `409` with `DUPLICATED_CHECKOUT`; see the conflict response.\",\"example\":\"f00a8f74-b05d-4605-bd73-2a901bae5802\",\"maxLength\":64,\"type\":\"string\"},\"currency\":{\"$ref\":\"#/$defs/Currency\"},\"customer_id\":{\"description\":\"Merchant-scoped customer identifier. Required when setting up recurring payments and useful when the checkout should be linked to a returning payer.\",\"example\":\"831ff8d4cd5958ab5670\",\"type\":\"string\"},\"description\":{\"description\":\"Short merchant-defined description shown in SumUp tools and reporting for easier identification of the checkout.\",\"example\":\"Purchase\",\"type\":\"string\"},\"hosted_checkout\":{\"$ref\":\"#/$defs/HostedCheckout\"},\"merchant_code\":{\"description\":\"Short unique identifier for the merchant that should receive the payment.\",\"example\":\"MH4H92C7\",\"type\":\"string\"},\"purpose\":{\"default\":\"CHECKOUT\",\"description\":\"Business purpose of the checkout. Use `CHECKOUT` for a standard payment and `SETUP_RECURRING_PAYMENT` when collecting consent and payment details for future recurring charges.\",\"enum\":[\"CHECKOUT\",\"SETUP_RECURRING_PAYMENT\"],\"type\":\"string\"},\"redirect_url\":{\"description\":\"URL where the payer should be sent after a redirect-based payment or SCA flow completes. This is required for [APMs](https://developer.sumup.com/online-payments/apm/introduction) and recommended for card checkouts that may require [3DS](https://developer.sumup.com/online-payments/features/3ds). If it is omitted, the [Payment Widget](https://developer.sumup.com/online-payments/checkouts) can render the challenge in an iframe instead of using a full-page redirect.\",\"example\":\"https://mysite.com/completed_purchase\",\"type\":\"string\"},\"return_url\":{\"description\":\"Optional backend callback URL for checkout status notifications. SumUp sends an HTTP POST with `event_type` and the checkout `id`. Retrieve the checkout to verify its current status before updating your order. See the [webhook guide](https://developer.sumup.com/online-payments/webhooks/) for the payload and response requirements.\",\"example\":\"http://example.com/\",\"format\":\"uri\",\"type\":\"string\"},\"valid_until\":{\"description\":\"Optional expiration timestamp. The checkout must be processed before this moment, otherwise it becomes unusable. If omitted, the checkout does not have an explicit expiry time.\",\"example\":\"2030-12-31T23:59:59Z\",\"format\":\"date-time\",\"type\":[\"string\",\"null\"]}},\"required\":[\"checkout_reference\",\"amount\",\"currency\",\"merchant_code\"],\"title\":\"Checkout Create Request\",\"type\":\"object\"},\"Currency\":{\"description\":\"Three-letter [ISO 4217](https://en.wikipedia.org/wiki/ISO_4217) currency code of the amount.\",\"enum\":[\"BRL\",\"CHF\",\"CLP\",\"COP\",\"CZK\",\"DKK\",\"EUR\",\"GBP\",\"HRK\",\"HUF\",\"NOK\",\"PLN\",\"RON\",\"SEK\",\"USD\"],\"example\":\"EUR\",\"title\":\"Currency\",\"type\":\"string\"},\"HostedCheckout\":{\"description\":\"Hosted Checkout configuration. Enable it to receive a SumUp-hosted payment page URL in the checkout response.\",\"properties\":{\"enabled\":{\"description\":\"Whether the checkout should include a SumUp-hosted payment page.\",\"example\":true,\"type\":\"boolean\"}},\"required\":[\"enabled\"],\"title\":\"Hosted Checkout\",\"type\":\"object\"}},\"$ref\":\"#/$defs/CheckoutCreateRequest\"}")},
 	},
 	{
 		ID:          "CreateApplePaySession",
@@ -29,10 +30,11 @@ var Operations = []Operation{
 		Path:        "/v0.2/checkouts/{checkout_id}/apple-pay-session",
 		Summary:     "Create an Apple Pay session",
 		Description: "Creates an Apple Pay merchant session for the specified checkout.\n\nUse this endpoint after the customer selects Apple Pay and before calling\n`ApplePaySession.completeMerchantValidation(...)` in the browser.\nSumUp validates the merchant session request and returns the Apple Pay\nsession object that your frontend should pass to Apple's JavaScript API.",
+		Scopes:      [][]string{[]string{}},
 		Parameters: []Parameter{
 			{Name: "checkout_id", Location: "path", Description: "SumUp-generated `id` returned when creating a checkout. Use this value to retrieve, update, process, or deactivate the checkout.", Type: "string", Format: "", Required: true},
 		},
-		RequestBody: &RequestBody{Schema: "object", Required: false},
+		RequestBody: &RequestBody{Schema: "object", Required: false, Description: "Merchant validation details from the Apple Pay session in the payer's browser.", JSONSchema: []byte("{\"properties\":{\"context\":{\"description\":\"Hostname of the website displaying the Apple Pay payment sheet, without a URL scheme or path. Use the domain registered for Apple Pay.\",\"example\":\"example.com\",\"format\":\"hostname\",\"type\":\"string\"},\"target\":{\"description\":\"Apple Pay validation URL received as `validationURL` in the browser's `onvalidatemerchant` event.\",\"example\":\"https://apple-pay-gateway-cert.apple.com/paymentservices/startSession\",\"format\":\"uri\",\"type\":\"string\"}},\"required\":[\"context\",\"target\"],\"type\":\"object\"}")},
 	},
 	{
 		ID:          "DeactivateCheckout",
@@ -42,6 +44,7 @@ var Operations = []Operation{
 		Path:        "/v0.1/checkouts/{checkout_id}",
 		Summary:     "Deactivate a checkout",
 		Description: "Deactivates an identified checkout resource. If the checkout has already been processed it can not be deactivated.",
+		Scopes:      [][]string{[]string{"payments"}, []string{"checkouts.write"}},
 		Parameters: []Parameter{
 			{Name: "checkout_id", Location: "path", Description: "SumUp-generated `id` returned when creating a checkout. Use this value to retrieve, update, process, or deactivate the checkout.", Type: "string", Format: "", Required: true},
 		},
@@ -54,6 +57,7 @@ var Operations = []Operation{
 		Path:        "/v0.1/checkouts/{checkout_id}",
 		Summary:     "Retrieve a checkout",
 		Description: "Retrieves a checkout by its SumUp `checkout_id`. After processing a payment, returning from a redirect, or receiving a checkout notification, retrieve the checkout to confirm its current `status` before updating your order or displaying the payment outcome to the payer.",
+		Scopes:      [][]string{[]string{"payments"}, []string{"checkouts.read"}},
 		Parameters: []Parameter{
 			{Name: "checkout_id", Location: "path", Description: "SumUp-generated `id` returned when creating a checkout. Use this value to retrieve, update, process, or deactivate the checkout.", Type: "string", Format: "", Required: true},
 		},
@@ -66,6 +70,7 @@ var Operations = []Operation{
 		Path:        "/v0.1/checkouts",
 		Summary:     "List checkouts",
 		Description: "Lists created checkout resources according to the applied `checkout_reference`.",
+		Scopes:      [][]string{[]string{"payments"}, []string{"checkouts.read"}},
 		Parameters: []Parameter{
 			{Name: "checkout_reference", Location: "query", Description: "Filters checkouts by the merchant-defined `checkout_reference` supplied when creating the checkout. This is separate from the SumUp-generated checkout `id`.", Type: "string", Format: "", Required: false},
 		},
@@ -78,6 +83,7 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/payment-methods",
 		Summary:     "Get available payment methods",
 		Description: "Lists the payment methods available to the merchant for checkout payments. Use the optional amount and currency filters to check eligibility for a particular payment before presenting payment options to the payer.",
+		Scopes:      [][]string{[]string{}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 			{Name: "amount", Location: "query", Description: "Payment amount in major units, for example `9.99` for EUR 9.99. When filtering by `amount`, also provide `currency`.", Type: "number", Format: "", Required: false},
@@ -93,10 +99,11 @@ var Operations = []Operation{
 		Summary:     "Process a checkout",
 		Description: ":::caution[PCI DSS compliance required]\nWhen you submit raw card details directly to the Checkout API, your systems store, process, or transmit cardholder data and are therefore subject to applicable [PCI DSS requirements](https://www.pcisecuritystandards.org/document_library/). You should only use this integration if your environment is appropriately PCI DSS compliant.\n:::\n\nProcessing a checkout will attempt to charge the provided payment instrument for the amount of the specified checkout resource initiated in the `Create a checkout` endpoint.\n\nA processing response can require an additional payer action, such as a 3DS challenge or a payment-provider redirect. If `next_step` is returned, follow its instructions to continue the payment flow.\n\nRetrieve the checkout afterwards to confirm its payment status. Acceptance of the processing request does not by itself mean the checkout is paid.",
 		Unsupported: true,
+		Scopes:      [][]string{[]string{"payments"}, []string{"checkouts.write"}},
 		Parameters: []Parameter{
 			{Name: "checkout_id", Location: "path", Description: "SumUp-generated `id` returned when creating a checkout. Use this value to retrieve, update, process, or deactivate the checkout.", Type: "string", Format: "", Required: true},
 		},
-		RequestBody: &RequestBody{Schema: "ProcessCheckout", Required: true},
+		RequestBody: &RequestBody{Schema: "ProcessCheckout", Required: true, Description: "Details of the payment instrument for processing the checkout.", JSONSchema: []byte("{\"$defs\":{\"AddressLegacy\":{\"description\":\"Profile's personal address information.\",\"properties\":{\"city\":{\"description\":\"City name from the address.\",\"example\":\"Berlin\",\"type\":\"string\"},\"country\":{\"description\":\"Two letter country code formatted according to [ISO3166-1 alpha-2](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2).\",\"example\":\"DE\",\"type\":\"string\"},\"line_1\":{\"description\":\"First line of the address with details of the street name and number.\",\"example\":\"Sample street\",\"type\":\"string\"},\"line_2\":{\"description\":\"Second line of the address with details of the building, unit, apartment, and floor numbers.\",\"example\":\"ap. 5\",\"type\":\"string\"},\"postal_code\":{\"description\":\"Postal code from the address.\",\"example\":\"10115\",\"type\":\"string\"},\"state\":{\"description\":\"State name or abbreviation from the address.\",\"example\":\"Berlin\",\"type\":\"string\"}},\"title\":\"Address Legacy\",\"type\":\"object\"},\"Card\":{\"description\":\"__Required when payment type is `card`.__ Details of the payment card.\",\"properties\":{\"cvv\":{\"description\":\"Three or four-digit card verification value (security code) of the payment card.\",\"example\":\"123\",\"maxLength\":4,\"minLength\":3,\"type\":\"string\",\"writeOnly\":true},\"expiry_month\":{\"description\":\"Two-digit expiration month, from `01` through `12`.\",\"example\":\"12\",\"maxLength\":2,\"minLength\":2,\"pattern\":\"^(0[1-9]|1[0-2])$\",\"type\":\"string\",\"writeOnly\":true},\"expiry_year\":{\"description\":\"Two- or four-digit expiration year in `YY` or `YYYY` format.\",\"example\":\"2030\",\"pattern\":\"^[0-9]{2}([0-9]{2})?$\",\"type\":\"string\",\"writeOnly\":true},\"name\":{\"description\":\"Name of the cardholder as it appears on the payment card.\",\"example\":\"FIRSTNAME LASTNAME\",\"type\":\"string\",\"writeOnly\":true},\"number\":{\"description\":\"Number of the payment card (without spaces).\",\"example\":\"1234567890123456\",\"type\":\"string\",\"writeOnly\":true},\"type\":{\"$ref\":\"#/$defs/CardType\"},\"zip_code\":{\"description\":\"Required five-digit ZIP code. Applicable only to merchant users in the USA.\",\"example\":\"12345\",\"maxLength\":5,\"minLength\":5,\"type\":\"string\",\"writeOnly\":true}},\"required\":[\"name\",\"number\",\"expiry_month\",\"expiry_year\",\"cvv\",\"type\"],\"title\":\"Card\",\"type\":\"object\"},\"CardType\":{\"description\":\"Issuing card network of the payment card used for the transaction.\",\"enum\":[\"ALELO\",\"AMEX\",\"BANCOMAT\",\"CONECS\",\"CUP\",\"DINERS\",\"DISCOVER\",\"EFTPOS\",\"ELO\",\"ELV\",\"GIROCARD\",\"HIPERCARD\",\"INTERAC\",\"JCB\",\"MAESTRO\",\"MASTERCARD\",\"PLUXEE\",\"SUMUP\",\"SWILE\",\"TICKET\",\"VISA\",\"VISA_ELECTRON\",\"VISA_VPAY\",\"VPAY\",\"VR\",\"UNKNOWN\"],\"example\":\"VISA\",\"title\":\"Card Type\",\"type\":\"string\"},\"MandatePayload\":{\"description\":\"Mandate details used when a checkout should create a reusable card token for future recurring or merchant-initiated payments.\",\"example\":{\"type\":\"recurrent\",\"user_agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/88.0.4324.104 Safari/537.36\",\"user_ip\":\"172.217.169.174\"},\"properties\":{\"type\":{\"description\":\"Type of mandate to create for the saved payment instrument.\",\"enum\":[\"recurrent\"],\"example\":\"recurrent\",\"type\":\"string\"},\"user_agent\":{\"description\":\"Browser or client user agent observed when consent was collected.\",\"example\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/88.0.4324.104 Safari/537.36\",\"type\":\"string\"},\"user_ip\":{\"description\":\"IP address of the payer when the mandate was accepted.\",\"example\":\"172.217.169.174\",\"type\":\"string\"}},\"required\":[\"type\",\"user_agent\"],\"title\":\"Mandate Payload\",\"type\":\"object\"},\"PersonalDetails\":{\"description\":\"Personal details for the customer.\",\"properties\":{\"address\":{\"$ref\":\"#/$defs/AddressLegacy\"},\"birth_date\":{\"description\":\"Date of birth of the customer in `YYYY-MM-DD` format, without a time or timezone.\",\"example\":\"1993-12-31\",\"format\":\"date\",\"type\":\"string\"},\"email\":{\"description\":\"Email address of the customer.\",\"example\":\"user@example.com\",\"type\":\"string\"},\"first_name\":{\"description\":\"First name of the customer.\",\"example\":\"John\",\"type\":\"string\"},\"last_name\":{\"description\":\"Last name of the customer.\",\"example\":\"Doe\",\"type\":\"string\"},\"phone\":{\"description\":\"Phone number of the customer.\",\"example\":\"+491635559723\",\"type\":\"string\"},\"tax_id\":{\"description\":\"Identification number used for tax purposes, such as a CPF in Brazil.\",\"example\":\"423.378.593-47\",\"maxLength\":255,\"type\":\"string\"}},\"title\":\"Personal Details\",\"type\":\"object\"},\"ProcessCheckout\":{\"description\":\"Request body for attempting payment on an existing checkout. The required companion fields depend on the selected `payment_type`, for example card details, saved-card data, or payer information required by a specific payment method.\",\"properties\":{\"apple_pay\":{\"description\":\"Raw payment token object received from Apple Pay. Send the Apple Pay response payload as-is.\",\"example\":{\"token\":{\"paymentData\":{\"data\":\"si2xuT2ArQo689SfE-long-token\",\"header\":{\"ephemeralPublicKey\":\"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaBtz7UN2MNV0qInJVEEhXy10PU0KfO6KxFjXm93oKWL6lCsxZZGDl/EKioUHVSlKgpsKGin0xvgldfxeJVgy0g==\",\"publicKeyHash\":\"PWfjDi3TSwgZ20TY/A7f3V6J/1rhHyRDCspbeljM0io=\",\"transactionId\":\"62e0568bc9258e9d0e059d745650fc8211d05ef7a7a1589a6411bf9b12cdfd04\"},\"signature\":\"MIAGCSqGSIb3DQEHA-long-signature\",\"version\":\"EC_v1\"},\"paymentMethod\":{\"displayName\":\"MasterCard 8837\",\"network\":\"MasterCard\",\"type\":\"debit\"},\"transactionIdentifier\":\"62E0568BC9258E9D0E059D745650FC8211D05EF7A7A1589A6411BF9B12CDFD04\"}},\"type\":\"object\"},\"card\":{\"$ref\":\"#/$defs/Card\"},\"customer_id\":{\"description\":\"Customer identifier associated with the saved payment instrument. Required when `token` is provided.\",\"example\":\"MEDKHDTI\",\"type\":\"string\"},\"google_pay\":{\"description\":\"Raw `PaymentData` object received from Google Pay. Send the Google Pay response payload as-is.\",\"example\":{\"apiVersion\":2,\"apiVersionMinor\":0,\"paymentMethodData\":{\"description\":\"Visa •••• 1111\",\"info\":{\"cardDetails\":\"1111\",\"cardNetwork\":\"VISA\"},\"tokenizationData\":{\"token\":\"token-data\",\"type\":\"PAYMENT_GATEWAY\"},\"type\":\"CARD\"}},\"type\":\"object\"},\"installments\":{\"description\":\"Number of installments for deferred payments. Available only to merchant users in Brazil.\",\"example\":1,\"maximum\":12,\"minimum\":1,\"type\":\"integer\"},\"mandate\":{\"$ref\":\"#/$defs/MandatePayload\"},\"payment_type\":{\"description\":\"Payment method used for this processing attempt. It determines which additional request fields are required.\",\"enum\":[\"card\",\"boleto\",\"ideal\",\"blik\",\"bancontact\",\"google_pay\",\"apple_pay\"],\"example\":\"card\",\"type\":\"string\"},\"personal_details\":{\"$ref\":\"#/$defs/PersonalDetails\"},\"token\":{\"description\":\"Token of a saved payment instrument returned by checkout processing or the customer's payment-instruments endpoint. To charge a saved card, set `payment_type` to `card` and provide both this `token` and the associated `customer_id` instead of raw card details.\",\"example\":\"ba85dfee-c3cf-48a6-84f5-d7d761fbba50\",\"type\":\"string\"}},\"required\":[\"payment_type\"],\"title\":\"Process Checkout\",\"type\":\"object\"}},\"$ref\":\"#/$defs/ProcessCheckout\"}")},
 	},
 	{
 		ID:          "UpdateCheckout",
@@ -106,10 +113,11 @@ var Operations = []Operation{
 		Path:        "/v0.1/checkouts/{checkout_id}",
 		Summary:     "Update a checkout",
 		Description: "Updates the amount, currency, description, reference, expiration, or customer associated with an existing checkout. Only the supplied fields are updated.\n\nThis request changes the checkout details; it does not charge a payment instrument. Process the checkout separately to attempt a payment.",
+		Scopes:      [][]string{[]string{"payments"}, []string{"checkouts.write"}},
 		Parameters: []Parameter{
 			{Name: "checkout_id", Location: "path", Description: "SumUp-generated `id` returned when creating a checkout. Use this value to retrieve, update, process, or deactivate the checkout.", Type: "string", Format: "", Required: true},
 		},
-		RequestBody: &RequestBody{Schema: "CheckoutUpdateRequest", Required: true},
+		RequestBody: &RequestBody{Schema: "CheckoutUpdateRequest", Required: true, Description: "Details for updating a checkout resource.", JSONSchema: []byte("{\"$defs\":{\"CheckoutUpdateRequest\":{\"description\":\"Request body for updating an existing checkout. Include only the fields that should be changed.\",\"properties\":{\"amount\":{\"description\":\"Updated amount to be charged to the payer, expressed in major units.\",\"example\":12.5,\"format\":\"float\",\"type\":\"number\"},\"checkout_reference\":{\"description\":\"Updated merchant-defined reference for the checkout.\",\"example\":\"f00a8f74-b05d-4605-bd73-2a901bae5802\",\"maxLength\":64,\"type\":\"string\"},\"currency\":{\"$ref\":\"#/$defs/Currency\"},\"customer_id\":{\"description\":\"Updated merchant-scoped customer identifier associated with the checkout.\",\"example\":\"831ff8d4cd5958ab5670\",\"type\":\"string\"},\"description\":{\"description\":\"Updated short merchant-defined description shown in SumUp tools and reporting.\",\"example\":\"Updated purchase\",\"type\":\"string\"},\"valid_until\":{\"description\":\"Updated expiration timestamp. The checkout must be processed before this moment, otherwise it becomes unusable.\",\"example\":\"2030-12-31T23:59:59Z\",\"format\":\"date-time\",\"type\":[\"string\",\"null\"]}},\"title\":\"Checkout Update Request\",\"type\":\"object\"},\"Currency\":{\"description\":\"Three-letter [ISO 4217](https://en.wikipedia.org/wiki/ISO_4217) currency code of the amount.\",\"enum\":[\"BRL\",\"CHF\",\"CLP\",\"COP\",\"CZK\",\"DKK\",\"EUR\",\"GBP\",\"HRK\",\"HUF\",\"NOK\",\"PLN\",\"RON\",\"SEK\",\"USD\"],\"example\":\"EUR\",\"title\":\"Currency\",\"type\":\"string\"}},\"$ref\":\"#/$defs/CheckoutUpdateRequest\"}")},
 	},
 	{
 		ID:          "CreateCustomer",
@@ -119,7 +127,8 @@ var Operations = []Operation{
 		Path:        "/v0.1/customers",
 		Summary:     "Create a customer",
 		Description: "Creates a customer using the `customer_id` you supply. Choose an identifier that maps to the payer in your own system and reuse it when retrieving the customer or associating checkouts and saved payment instruments with them.",
-		RequestBody: &RequestBody{Schema: "Customer", Required: true},
+		Scopes:      [][]string{[]string{"payment_instruments"}, []string{"customers.write"}},
+		RequestBody: &RequestBody{Schema: "Customer", Required: true, Description: "Details of the customer.", JSONSchema: []byte("{\"$defs\":{\"AddressLegacy\":{\"description\":\"Profile's personal address information.\",\"properties\":{\"city\":{\"description\":\"City name from the address.\",\"example\":\"Berlin\",\"type\":\"string\"},\"country\":{\"description\":\"Two letter country code formatted according to [ISO3166-1 alpha-2](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2).\",\"example\":\"DE\",\"type\":\"string\"},\"line_1\":{\"description\":\"First line of the address with details of the street name and number.\",\"example\":\"Sample street\",\"type\":\"string\"},\"line_2\":{\"description\":\"Second line of the address with details of the building, unit, apartment, and floor numbers.\",\"example\":\"ap. 5\",\"type\":\"string\"},\"postal_code\":{\"description\":\"Postal code from the address.\",\"example\":\"10115\",\"type\":\"string\"},\"state\":{\"description\":\"State name or abbreviation from the address.\",\"example\":\"Berlin\",\"type\":\"string\"}},\"title\":\"Address Legacy\",\"type\":\"object\"},\"Customer\":{\"description\":\"Saved payer details identified by the `customer_id` supplied by your integration. A customer can have saved payment instruments for subsequent payments.\",\"properties\":{\"customer_id\":{\"description\":\"Identifier you supply when creating the customer. Use an ID from your own system and retain it for subsequent customer, checkout, and saved-payment-instrument requests.\",\"example\":\"831ff8d4cd5958ab5670\",\"type\":\"string\"},\"personal_details\":{\"$ref\":\"#/$defs/PersonalDetails\"}},\"required\":[\"customer_id\"],\"title\":\"Customer\",\"type\":\"object\"},\"PersonalDetails\":{\"description\":\"Personal details for the customer.\",\"properties\":{\"address\":{\"$ref\":\"#/$defs/AddressLegacy\"},\"birth_date\":{\"description\":\"Date of birth of the customer in `YYYY-MM-DD` format, without a time or timezone.\",\"example\":\"1993-12-31\",\"format\":\"date\",\"type\":\"string\"},\"email\":{\"description\":\"Email address of the customer.\",\"example\":\"user@example.com\",\"type\":\"string\"},\"first_name\":{\"description\":\"First name of the customer.\",\"example\":\"John\",\"type\":\"string\"},\"last_name\":{\"description\":\"Last name of the customer.\",\"example\":\"Doe\",\"type\":\"string\"},\"phone\":{\"description\":\"Phone number of the customer.\",\"example\":\"+491635559723\",\"type\":\"string\"},\"tax_id\":{\"description\":\"Identification number used for tax purposes, such as a CPF in Brazil.\",\"example\":\"423.378.593-47\",\"maxLength\":255,\"type\":\"string\"}},\"title\":\"Personal Details\",\"type\":\"object\"}},\"$ref\":\"#/$defs/Customer\"}")},
 	},
 	{
 		ID:          "DeactivatePaymentInstrument",
@@ -129,6 +138,7 @@ var Operations = []Operation{
 		Path:        "/v0.1/customers/{customer_id}/payment-instruments/{token}",
 		Summary:     "Deactivate a payment instrument",
 		Description: "Deactivates an identified card payment instrument resource for a customer.",
+		Scopes:      [][]string{[]string{"payment_instruments"}, []string{"customers.write"}},
 		Parameters: []Parameter{
 			{Name: "customer_id", Location: "path", Description: "The `customer_id` you supplied when creating the customer.", Type: "string", Format: "", Required: true},
 			{Name: "token", Location: "path", Description: "Unique token identifying the card saved as a payment instrument resource.", Type: "string", Format: "", Required: true},
@@ -142,6 +152,7 @@ var Operations = []Operation{
 		Path:        "/v0.1/customers/{customer_id}",
 		Summary:     "Retrieve a customer",
 		Description: "Retrieves a saved customer using the `customer_id` you supplied when creating the customer.",
+		Scopes:      [][]string{[]string{"payment_instruments"}, []string{"customers.read"}},
 		Parameters: []Parameter{
 			{Name: "customer_id", Location: "path", Description: "The `customer_id` you supplied when creating the customer.", Type: "string", Format: "", Required: true},
 		},
@@ -154,6 +165,7 @@ var Operations = []Operation{
 		Path:        "/v0.1/customers/{customer_id}/payment-instruments",
 		Summary:     "List payment instruments",
 		Description: "Lists all payment instrument resources that are saved for an identified customer.",
+		Scopes:      [][]string{[]string{"payment_instruments"}, []string{"customers.read"}},
 		Parameters: []Parameter{
 			{Name: "customer_id", Location: "path", Description: "The `customer_id` you supplied when creating the customer.", Type: "string", Format: "", Required: true},
 		},
@@ -166,10 +178,11 @@ var Operations = []Operation{
 		Path:        "/v0.1/customers/{customer_id}",
 		Summary:     "Update a customer",
 		Description: "Updates an identified saved customer resource's personal details.\n\nThe request only overwrites the parameters included in the request, all other parameters will remain with their initially assigned values.",
+		Scopes:      [][]string{[]string{"payment_instruments"}, []string{"customers.write"}},
 		Parameters: []Parameter{
 			{Name: "customer_id", Location: "path", Description: "The `customer_id` you supplied when creating the customer.", Type: "string", Format: "", Required: true},
 		},
-		RequestBody: &RequestBody{Schema: "object", Required: true},
+		RequestBody: &RequestBody{Schema: "object", Required: true, Description: "Customer fields to update.", JSONSchema: []byte("{\"$defs\":{\"AddressLegacy\":{\"description\":\"Profile's personal address information.\",\"properties\":{\"city\":{\"description\":\"City name from the address.\",\"example\":\"Berlin\",\"type\":\"string\"},\"country\":{\"description\":\"Two letter country code formatted according to [ISO3166-1 alpha-2](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2).\",\"example\":\"DE\",\"type\":\"string\"},\"line_1\":{\"description\":\"First line of the address with details of the street name and number.\",\"example\":\"Sample street\",\"type\":\"string\"},\"line_2\":{\"description\":\"Second line of the address with details of the building, unit, apartment, and floor numbers.\",\"example\":\"ap. 5\",\"type\":\"string\"},\"postal_code\":{\"description\":\"Postal code from the address.\",\"example\":\"10115\",\"type\":\"string\"},\"state\":{\"description\":\"State name or abbreviation from the address.\",\"example\":\"Berlin\",\"type\":\"string\"}},\"title\":\"Address Legacy\",\"type\":\"object\"},\"PersonalDetails\":{\"description\":\"Personal details for the customer.\",\"properties\":{\"address\":{\"$ref\":\"#/$defs/AddressLegacy\"},\"birth_date\":{\"description\":\"Date of birth of the customer in `YYYY-MM-DD` format, without a time or timezone.\",\"example\":\"1993-12-31\",\"format\":\"date\",\"type\":\"string\"},\"email\":{\"description\":\"Email address of the customer.\",\"example\":\"user@example.com\",\"type\":\"string\"},\"first_name\":{\"description\":\"First name of the customer.\",\"example\":\"John\",\"type\":\"string\"},\"last_name\":{\"description\":\"Last name of the customer.\",\"example\":\"Doe\",\"type\":\"string\"},\"phone\":{\"description\":\"Phone number of the customer.\",\"example\":\"+491635559723\",\"type\":\"string\"},\"tax_id\":{\"description\":\"Identification number used for tax purposes, such as a CPF in Brazil.\",\"example\":\"423.378.593-47\",\"maxLength\":255,\"type\":\"string\"}},\"title\":\"Personal Details\",\"type\":\"object\"}},\"properties\":{\"personal_details\":{\"$ref\":\"#/$defs/PersonalDetails\"}},\"type\":\"object\"}")},
 	},
 	{
 		ID:          "CreateMerchantMember",
@@ -179,10 +192,11 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/members",
 		Summary:     "Create a member",
 		Description: "Adds a member to the merchant account with the specified roles.\n\nBy default, sends an invitation email to the provided address. The recipient must accept the invitation to join the account.\nWhen `is_managed_user` is `true`, creates a managed user with the provided password and optional nickname and assigns the roles directly, without sending an invitation.",
+		Scopes:      [][]string{[]string{"user.subaccounts"}, []string{"members.write"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 		},
-		RequestBody: &RequestBody{Schema: "object", Required: true},
+		RequestBody: &RequestBody{Schema: "object", Required: true, Description: "", JSONSchema: []byte("{\"$defs\":{\"Attributes\":{\"additionalProperties\":true,\"description\":\"Object attributes that are modifiable only by SumUp applications.\\n\",\"example\":{},\"type\":\"object\"},\"Metadata\":{\"additionalProperties\":true,\"description\":\"Set of user-defined key-value pairs attached to the object. Partial updates are not supported. When updating, always submit whole metadata. Maximum of 64 parameters are allowed in the object.\",\"example\":{},\"maxProperties\":64,\"type\":\"object\"}},\"example\":{\"email\":\"karl.berg@example.com\",\"roles\":[\"role_employee\"]},\"properties\":{\"attributes\":{\"$ref\":\"#/$defs/Attributes\"},\"email\":{\"description\":\"Email address of the member to add.\",\"format\":\"email\",\"maxLength\":256,\"type\":\"string\"},\"is_managed_user\":{\"description\":\"True if the user is managed by the merchant. In this case, we'll created a virtual user with the provided password and nickname.\",\"type\":\"boolean\"},\"metadata\":{\"$ref\":\"#/$defs/Metadata\"},\"nickname\":{\"description\":\"Nickname of the member to add. Only used if `is_managed_user` is true. Used for display purposes only.\",\"example\":\"Test User\",\"maxLength\":64,\"type\":\"string\"},\"password\":{\"description\":\"Password of the member to add. Only used if `is_managed_user` is true. In the case of service accounts, the password is not used and can not be defined by the caller.\",\"format\":\"password\",\"minLength\":8,\"type\":\"string\"},\"roles\":{\"description\":\"List of roles to assign to the new member.\",\"items\":{\"maxLength\":64,\"type\":\"string\"},\"maxItems\":124,\"minItems\":1,\"type\":\"array\"}},\"required\":[\"email\",\"roles\"],\"type\":\"object\"}")},
 	},
 	{
 		ID:          "DeleteMerchantMember",
@@ -192,6 +206,7 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/members/{member_id}",
 		Summary:     "Delete a member",
 		Description: "Deletes a merchant member.",
+		Scopes:      [][]string{[]string{"user.subaccounts"}, []string{"members.write"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 			{Name: "member_id", Location: "path", Description: "The ID of the member to retrieve.", Type: "string", Format: "", Required: true},
@@ -205,6 +220,7 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/members/{member_id}",
 		Summary:     "Retrieve a member",
 		Description: "Retrieve a merchant member.",
+		Scopes:      [][]string{[]string{"user.subaccounts"}, []string{"members.read"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 			{Name: "member_id", Location: "path", Description: "The ID of the member to retrieve.", Type: "string", Format: "", Required: true},
@@ -218,14 +234,15 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/members",
 		Summary:     "List members",
 		Description: "Lists merchant members.",
+		Scopes:      [][]string{[]string{"user.subaccounts"}, []string{"members.read"}},
 		Parameters: []Parameter{
 			{Name: "offset", Location: "query", Description: "Offset of the first member to return.", Type: "integer", Format: "", Required: false},
 			{Name: "limit", Location: "query", Description: "Maximum number of members to return.", Type: "integer", Format: "", Required: false},
 			{Name: "scroll", Location: "query", Description: "Indicates to skip count query.", Type: "boolean", Format: "", Required: false},
 			{Name: "email", Location: "query", Description: "Filter the returned members by email address prefix.", Type: "string", Format: "", Required: false},
 			{Name: "user.id", Location: "query", Description: "Search for a member by user id.", Type: "string", Format: "uuid", Required: false},
-			{Name: "status", Location: "query", Description: "Filter the returned members by the membership status.", Type: "MembershipStatus", Format: "", Required: false},
-			{Name: "roles", Location: "query", Description: "Filter the returned members by role.", Type: "array", Format: "", Required: false},
+			{Name: "status", Location: "query", Description: "Filter the returned members by the membership status.", Type: "string", Format: "", Required: false, Enum: []string{"accepted", "pending", "expired", "disabled", "unknown"}},
+			{Name: "roles", Location: "query", Description: "Filter the returned members by role.", Type: "array", Format: "", Required: false, ItemType: "string", Style: "form", Explode: new(true)},
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 		},
 	},
@@ -237,11 +254,12 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/members/{member_id}",
 		Summary:     "Update a member",
 		Description: "Updates a merchant member and returns the updated member.\n\nProviding `roles` replaces the member's assigned roles and can grant or revoke access. Providing `metadata` replaces the entire metadata object.\nFor managed users, `user.nickname` changes the display name and `user.password` replaces the password. Updating the password also enables the managed user account.",
+		Scopes:      [][]string{[]string{"user.subaccounts"}, []string{"members.write"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 			{Name: "member_id", Location: "path", Description: "The ID of the member to retrieve.", Type: "string", Format: "", Required: true},
 		},
-		RequestBody: &RequestBody{Schema: "object", Required: true},
+		RequestBody: &RequestBody{Schema: "object", Required: true, Description: "", JSONSchema: []byte("{\"$defs\":{\"Attributes\":{\"additionalProperties\":true,\"description\":\"Object attributes that are modifiable only by SumUp applications.\\n\",\"example\":{},\"type\":\"object\"},\"Metadata\":{\"additionalProperties\":true,\"description\":\"Set of user-defined key-value pairs attached to the object. Partial updates are not supported. When updating, always submit whole metadata. Maximum of 64 parameters are allowed in the object.\",\"example\":{},\"maxProperties\":64,\"type\":\"object\"}},\"example\":{\"Update managed user\":{\"user\":{\"nickname\":\"New Employee Name\"}},\"Update member's role\":{\"roles\":[\"role_manager\"]}},\"properties\":{\"attributes\":{\"$ref\":\"#/$defs/Attributes\"},\"metadata\":{\"$ref\":\"#/$defs/Metadata\"},\"roles\":{\"items\":{\"maxLength\":64,\"type\":\"string\"},\"maxItems\":124,\"minItems\":1,\"type\":\"array\"},\"user\":{\"description\":\"Allows you to update user data of managed users.\",\"properties\":{\"nickname\":{\"description\":\"User's nickname. Used for display purposes only.\",\"example\":\"Test User\",\"maxLength\":64,\"type\":\"string\"},\"password\":{\"description\":\"Password of the member to add. Only used if `is_managed_user` is true.\",\"format\":\"password\",\"minLength\":8,\"type\":\"string\"}},\"type\":\"object\"}},\"type\":\"object\"}")},
 	},
 	{
 		ID:          "ListMemberships",
@@ -251,18 +269,19 @@ var Operations = []Operation{
 		Path:        "/v0.1/memberships",
 		Summary:     "List memberships",
 		Description: "List memberships of the current user.",
+		Scopes:      [][]string{[]string{"user.profile"}, []string{"user.profile_readonly"}, []string{"members.read"}},
 		Parameters: []Parameter{
 			{Name: "offset", Location: "query", Description: "Offset of the first member to return.", Type: "integer", Format: "", Required: false},
 			{Name: "limit", Location: "query", Description: "Maximum number of members to return.", Type: "integer", Format: "", Required: false},
 			{Name: "kind", Location: "query", Description: "Filter memberships by resource kind.", Type: "string", Format: "", Required: false},
-			{Name: "status", Location: "query", Description: "Filter the returned memberships by the membership status.", Type: "MembershipStatus", Format: "", Required: false},
+			{Name: "status", Location: "query", Description: "Filter the returned memberships by the membership status.", Type: "string", Format: "", Required: false, Enum: []string{"accepted", "pending", "expired", "disabled", "unknown"}},
 			{Name: "resource.type", Location: "query", Description: "Filter memberships by resource kind.", Type: "string", Format: "", Required: false},
 			{Name: "resource.attributes.sandbox", Location: "query", Description: "Filter memberships by the sandbox status of the resource the membership is in.", Type: "boolean", Format: "", Required: false},
 			{Name: "resource.name", Location: "query", Description: "Filter memberships by the name of the resource the membership is in.", Type: "string", Format: "", Required: false},
 			{Name: "resource.id", Location: "query", Description: "Filter memberships by the ID of the resource the membership is in.", Type: "string", Format: "", Required: false},
 			{Name: "resource.parent.id", Location: "query", Description: "Filter memberships by the parent of the resource the membership is in.\nOmit both `resource.parent.id` and `resource.parent.type` to skip parent filtering. When filtering by parent, both parameters must be present. To select resources without a parent, set each parameter to an empty value. Otherwise, both parameters must identify a parent.", Type: "string", Format: "", Required: false},
 			{Name: "resource.parent.type", Location: "query", Description: "Filter memberships by the parent of the resource the membership is in.\nOmit both `resource.parent.id` and `resource.parent.type` to skip parent filtering. When filtering by parent, both parameters must be present. To select resources without a parent, set each parameter to an empty value. Otherwise, both parameters must identify a parent.", Type: "string", Format: "", Required: false},
-			{Name: "roles", Location: "query", Description: "Filter the returned memberships by role.", Type: "array", Format: "", Required: false},
+			{Name: "roles", Location: "query", Description: "Filter the returned memberships by role.", Type: "array", Format: "", Required: false, ItemType: "string", Style: "form", Explode: new(true)},
 		},
 	},
 	{
@@ -273,6 +292,7 @@ var Operations = []Operation{
 		Path:        "/v1/merchants/{merchant_code}",
 		Summary:     "Get Merchant",
 		Description: "Returns a Merchant for a valid Merchant code.",
+		Scopes:      [][]string{[]string{"user.profile"}, []string{"user.profile_readonly"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 		},
@@ -285,6 +305,7 @@ var Operations = []Operation{
 		Path:        "/v1/merchants/{merchant_code}/persons/{person_id}",
 		Summary:     "Get Person",
 		Description: "Returns a single Person related to a Merchant.",
+		Scopes:      [][]string{[]string{"user.profile"}, []string{"user.profile_readonly"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 			{Name: "person_id", Location: "path", Description: "Person ID", Type: "string", Format: "", Required: true},
@@ -298,25 +319,28 @@ var Operations = []Operation{
 		Path:        "/v1/merchants/{merchant_code}/persons",
 		Summary:     "List Persons",
 		Description: "Returns the Persons related to a Merchant.",
+		Scopes:      [][]string{[]string{"user.profile"}, []string{"user.profile_readonly"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 		},
 	},
 	{
-		ID:          "ListPayoutsV1",
-		Client:      "Payouts",
-		SDKMethod:   "List",
-		HTTPMethod:  "GET",
-		Path:        "/v1.0/merchants/{merchant_code}/payouts",
-		Summary:     "List payouts",
-		Description: "Lists payout and payout-deduction records for the specified merchant account within the requested date range.\n\nThe response can include:\n- regular payouts (`type = PAYOUT`)\n- deduction records for refunds, chargebacks, direct debit returns, or balance adjustments\n\nResults are sorted by payout date in the requested `order`.",
+		ID:           "ListPayoutsV1",
+		Client:       "Payouts",
+		SDKMethod:    "List",
+		HTTPMethod:   "GET",
+		Path:         "/v1.0/merchants/{merchant_code}/payouts",
+		Summary:      "List payouts",
+		Description:  "Lists payout and payout-deduction records for the specified merchant account within the requested date range.\n\nThe response can include:\n- regular payouts (`type = PAYOUT`)\n- deduction records for refunds, chargebacks, direct debit returns, or balance adjustments\n\nResults are sorted by payout date in the requested `order`.",
+		Scopes:       [][]string{[]string{"user.profile"}, []string{"user.profile_readonly"}, []string{"payouts.read"}},
+		TextResponse: true,
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 			{Name: "start_date", Location: "query", Description: "Start date of the payout period filter, inclusive, in [ISO8601](https://en.wikipedia.org/wiki/ISO_8601) `date` format (`YYYY-MM-DD`).", Type: "string", Format: "date", Required: true},
 			{Name: "end_date", Location: "query", Description: "End date of the payout period filter, inclusive, in [ISO8601](https://en.wikipedia.org/wiki/ISO_8601) `date` format (`YYYY-MM-DD`). Must be greater than or equal to `start_date`.", Type: "string", Format: "date", Required: true},
-			{Name: "format", Location: "query", Description: "Response format for the payout list.", Type: "string", Format: "", Required: false},
+			{Name: "format", Location: "query", Description: "Response format for the payout list.", Type: "string", Format: "", Required: false, Enum: []string{"json", "csv"}},
 			{Name: "limit", Location: "query", Description: "Maximum number of payout records to return.", Type: "integer", Format: "", Required: false},
-			{Name: "order", Location: "query", Description: "Sort direction for the returned payouts.", Type: "string", Format: "", Required: false},
+			{Name: "order", Location: "query", Description: "Sort direction for the returned payouts.", Type: "string", Format: "", Required: false, Enum: []string{"asc", "desc"}},
 		},
 	},
 	{
@@ -327,10 +351,11 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/readers",
 		Summary:     "Create a Reader",
 		Description: "Create a new Reader for the merchant account.",
+		Scopes:      [][]string{[]string{"readers.write"}, []string{"terminals.write"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 		},
-		RequestBody: &RequestBody{Schema: "object", Required: true},
+		RequestBody: &RequestBody{Schema: "object", Required: true, Description: "", JSONSchema: []byte("{\"$defs\":{\"Metadata\":{\"additionalProperties\":true,\"description\":\"Set of user-defined key-value pairs attached to the object. Partial updates are not supported. When updating, always submit whole metadata. Maximum of 64 parameters are allowed in the object.\",\"example\":{},\"maxProperties\":64,\"type\":\"object\"}},\"properties\":{\"metadata\":{\"$ref\":\"#/$defs/Metadata\"},\"name\":{\"description\":\"Custom human-readable, user-defined name for easier identification of the reader.\",\"example\":\"Frontdesk\",\"maxLength\":500,\"type\":\"string\"},\"pairing_code\":{\"description\":\"The pairing code is a 8 or 9 character alphanumeric string that is displayed on a SumUp Device after initiating the pairing. It is used to link the physical device to the created pairing.\",\"example\":\"4WLFDSBF\",\"maxLength\":9,\"minLength\":8,\"type\":\"string\"}},\"required\":[\"pairing_code\",\"name\"],\"type\":\"object\"}")},
 	},
 	{
 		ID:          "CreateReaderCheckout",
@@ -340,11 +365,12 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/readers/{reader_id}/checkout",
 		Summary:     "Create a Reader Checkout",
 		Description: "Creates a Checkout for a Reader.\n\nThis process is asynchronous and the actual transaction may take some time to be started on the device.\n\n\nThere are some caveats when using this endpoint:\n* The target device must be online, otherwise checkout won't be accepted\n* After the checkout is accepted, the system has 60 seconds to start the payment on the target device. During this time, any other checkout for the same device will be rejected.\n\n\n**Note**: If the target device is a Solo, it must be in version 3.3.24.3 or higher.\n\n\nOptionally include an `affiliate` object to attach integrator metadata to the payment.\nProvide both `app_id` and `key` when including this object.",
+		Scopes:      [][]string{[]string{"readers.write"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Merchant Code", Type: "string", Format: "", Required: true},
 			{Name: "reader_id", Location: "path", Description: "The unique identifier of the Reader", Type: "string", Format: "", Required: true},
 		},
-		RequestBody: &RequestBody{Schema: "CreateReaderCheckoutRequest", Required: true},
+		RequestBody: &RequestBody{Schema: "CreateReaderCheckoutRequest", Required: true, Description: "A checkout initial attributes", JSONSchema: []byte("{\"$defs\":{\"CreateReaderCheckoutRequest\":{\"description\":\"Payment details for a Reader Checkout.\\n\",\"example\":{\"aade\":{\"provider_id\":\"123\",\"signature\":\"QjcxRDdBNTU1MDcyRTNFRTREMkZEM0Y0NTdBMjkxMTU4MzBFNkNCQTs7MjAyNTExMTIyMTQ3MTM7Nzk2OzEwNDs5MDA7OTAwOzU0ODg5MDM5\",\"signature_data\":\"B71D7A555072E3EE4D2FD3F457A29115830E6CBA;;20251112214713;796;104;900;900;54889039\"},\"affiliate\":{\"app_id\":\"com.example.app\",\"foreign_transaction_id\":\"123456\",\"key\":\"ef7b684a-d6f4-4e93-9b1b-6acdd6564a8e\",\"tags\":{\"custom_key_1\":\"custom_value_1\",\"custom_key_2\":\"custom_value_2\"}},\"card_type\":\"debit\",\"description\":\"This is a description...\",\"installments\":1,\"return_url\":\"https://webhook.site/e21ddbb0-42c4-4358-a981-f5a95cd86fb5\",\"tip_rates\":[0.05,0.1,0.15],\"tip_timeout\":60,\"total_amount\":{\"currency\":\"EUR\",\"minor_unit\":2,\"value\":5033}},\"properties\":{\"aade\":{\"description\":\"Optional object containing data for transactions from ERP integrators in Greece that comply with the AADE 1155 protocol.\\nWhen such regulatory/business requirements apply, this object must be provided and contains the data needed to validate the transaction with the AADE signature provider.\\n\",\"properties\":{\"provider_id\":{\"description\":\"The identifier of the AADE signature provider.\",\"example\":\"123\",\"type\":\"string\"},\"signature\":{\"description\":\"The base64 encoded signature of the transaction data.\",\"example\":\"QjcxRDdBNTU1MDcyRTNFRTREMkZEM0Y0NTdBMjkxMTU4MzBFNkNCQTs7MjAyNTExMTIyMTQ3MTM7Nzk2OzEwNDs5MDA7OTAwOzU0ODg5MDM5\",\"type\":\"string\"},\"signature_data\":{\"description\":\"The string containing the signed transaction data.\",\"example\":\"B71D7A555072E3EE4D2FD3F457A29115830E6CBA;;20251112214713;796;104;900;900;54889039\",\"type\":\"string\"}},\"required\":[\"provider_id\",\"signature\",\"signature_data\"],\"type\":\"object\"},\"affiliate\":{\"description\":\"Optional affiliate metadata associated with the checkout's payment.\\nProvide both `app_id` and `key` when including this object.\\n\",\"properties\":{\"app_id\":{\"description\":\"Integrator application identifier from the [Affiliate Keys](https://developer.sumup.com/affiliate-keys) page.\\nRequired when the affiliate object is provided.\\n\",\"example\":\"com.example.app\",\"type\":\"string\"},\"foreign_transaction_id\":{\"description\":\"Integrator-owned transaction reference. Optional.\\nCan be used to retrieve the transaction via the [Transactions API](https://developer.sumup.com/api/transactions/get).\\n\",\"example\":\"19e12390-72cf-4f9f-80b5-b0c8a67fa43f\",\"type\":\"string\"},\"key\":{\"description\":\"Affiliate key generated in the [Affiliate Keys](https://developer.sumup.com/affiliate-keys) page.\\nRequired when the affiliate object is provided.\\n\",\"example\":\"123e4567-e89b-12d3-a456-426614174000\",\"type\":\"string\"},\"tags\":{\"additionalProperties\":true,\"description\":\"Optional key-value metadata associated with the transaction.\\n\",\"example\":{\"custom_key_1\":\"custom_value_1\",\"custom_key_2\":\"custom_value_2\"},\"type\":\"object\"}},\"required\":[\"app_id\",\"key\"],\"title\":\"Affiliate\",\"type\":[\"object\",\"null\"]},\"card_type\":{\"description\":\"The card type of the card used for the transaction.\\nIt is required only for some countries (e.g: Brazil).\\n\",\"enum\":[\"credit\",\"debit\"],\"example\":\"credit\",\"type\":\"string\"},\"description\":{\"description\":\"Description of the checkout to be shown in the Merchant Sales\",\"type\":\"string\"},\"installments\":{\"description\":\"Number of installments for the transaction.\\nIt may vary according to the merchant country.\\nFor example, in Brazil, the maximum number of installments is 12.\\n\\nOmit if the merchant country does not support installments.\\nOtherwise, the checkout will be rejected.\\n\",\"example\":1,\"minimum\":1,\"type\":[\"integer\",\"null\"]},\"payment_type\":{\"default\":\"card\",\"description\":\"The payment method type for the transaction. Defaults to `card`.\\n\\nUse `pix` to initiate a Pix QR-code payment flow on the device.\\nPix is only supported for Brazilian merchants; other merchants will receive a 422 error.\\n\",\"enum\":[\"card\",\"pix\"],\"example\":\"card\",\"type\":\"string\"},\"return_url\":{\"description\":\"Webhook URL to which the payment result will be sent.\\nIt must be a HTTPS url.\\n\",\"example\":\"https://www.example.com\",\"format\":\"uri\",\"type\":\"string\"},\"tip_rates\":{\"description\":\"Exactly three distinct tipping rates to be displayed to the cardholder.\\nEach rate is a fraction between 0.01 and 1.00 in increments of 0.01.\\nThe rates are sorted in ascending order by the server.\\n\",\"items\":{\"format\":\"float\",\"maximum\":1,\"minimum\":0.01,\"multipleOf\":0.01,\"type\":\"number\"},\"maxItems\":3,\"minItems\":3,\"type\":\"array\",\"uniqueItems\":true},\"tip_timeout\":{\"default\":30,\"description\":\"Time in seconds the cardholder has to select a tip rate.\\nIf not provided, the default value is 30 seconds.\\n\\nIt can only be set if `tip_rates` is provided.\\n\\n**Note**: If the target device is a Solo, it must be in version 3.3.38.0 or higher.\\n\",\"example\":30,\"maximum\":120,\"minimum\":30,\"type\":\"integer\"},\"total_amount\":{\"description\":\"Amount structure.\\n\\nThe amount is represented as an integer value altogether with the currency and the minor unit.\\n\\nFor example, EUR 1.00 is represented as value 100 with minor unit of 2.\\n\",\"example\":{\"currency\":\"EUR\",\"minor_unit\":2,\"value\":1000},\"properties\":{\"currency\":{\"description\":\"Currency ISO 4217 code\",\"example\":\"EUR\",\"type\":\"string\"},\"minor_unit\":{\"description\":\"The minor units of the currency.\\nIt represents the number of decimals of the currency. For the currencies CLP, COP and HUF, the minor unit is 0.\\n\",\"example\":2,\"minimum\":0,\"type\":\"integer\"},\"value\":{\"description\":\"Integer value of the amount.\",\"example\":1000,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"currency\",\"minor_unit\",\"value\"],\"title\":\"Money\",\"type\":\"object\"}},\"required\":[\"total_amount\"],\"title\":\"CreateReaderCheckoutRequest\",\"type\":\"object\"}},\"$ref\":\"#/$defs/CreateReaderCheckoutRequest\"}")},
 	},
 	{
 		ID:          "CreateGoReaderCheckout",
@@ -354,11 +380,12 @@ var Operations = []Operation{
 		Path:        "/v0/merchants/{merchant_code}/readers/{reader_id}/go-checkout",
 		Summary:     "Create a Go Reader Payment",
 		Description: "Initiates a payment on the SumUp Go terminal identified by the reader ID.\n\nUse `client_transaction_id` as an idempotency key: retrying the request with the same value returns the result of the original payment instead of creating a duplicate.",
+		Scopes:      [][]string{[]string{"payments"}, []string{"readers.write"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 			{Name: "reader_id", Location: "path", Description: "The unique identifier of the reader.", Type: "string", Format: "", Required: true},
 		},
-		RequestBody: &RequestBody{Schema: "ReaderPaymentRequestParams", Required: true},
+		RequestBody: &RequestBody{Schema: "ReaderPaymentRequestParams", Required: true, Description: "Payment details to initiate on the reader.", JSONSchema: []byte("{\"$defs\":{\"Affiliate\":{\"properties\":{\"app_id\":{\"example\":\"com.example.app\",\"type\":\"string\"},\"key\":{\"example\":\"123e4567-e89b-12d3-a456-426614174000\",\"type\":\"string\"}},\"required\":[\"app_id\",\"key\"],\"type\":\"object\"},\"Amount\":{\"properties\":{\"currency\":{\"description\":\"Currency ISO 4217 code\",\"example\":\"MXN\",\"type\":\"string\"},\"value\":{\"description\":\"Amount in minor units (e.g. cents).\",\"example\":1000,\"type\":\"integer\"}},\"required\":[\"currency\",\"value\"],\"type\":\"object\"},\"ReaderPaymentRequestParams\":{\"properties\":{\"affiliate\":{\"allOf\":[{\"description\":\"Optional caller-supplied context about the integration initiating the payment.\",\"type\":\"object\"},{\"$ref\":\"#/$defs/Affiliate\"}]},\"client_transaction_id\":{\"description\":\"Caller-supplied correlation identifier, used as the idempotency key.\",\"example\":\"19e12390-72cf-4f9f-80b5-b0c8a67fa43f\",\"type\":\"string\"},\"tip_amount\":{\"description\":\"Portion of total_amount that is a tip, in minor units.\",\"example\":200,\"type\":\"integer\"},\"total_amount\":{\"allOf\":[{\"description\":\"Amount charged on the reader, including any tip. The amount is represented as an integer value altogether with the currency and the minor unit. For example, MXN 10.00 is represented as value 1000 with minor unit of 2.\",\"example\":{\"currency\":\"MXN\",\"value\":1000}},{\"$ref\":\"#/$defs/Amount\"}]}},\"required\":[\"total_amount\",\"client_transaction_id\"],\"type\":\"object\"}},\"$ref\":\"#/$defs/ReaderPaymentRequestParams\"}")},
 	},
 	{
 		ID:          "DeleteReader",
@@ -368,6 +395,7 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/readers/{reader_id}",
 		Summary:     "Delete a reader",
 		Description: "Delete a reader.",
+		Scopes:      [][]string{[]string{"readers.write"}, []string{"terminals.write"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 			{Name: "reader_id", Location: "path", Description: "The unique identifier of the reader.", Type: "string", Format: "", Required: true},
@@ -381,6 +409,7 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/readers/{reader_id}",
 		Summary:     "Retrieve a Reader",
 		Description: "Retrieve a Reader.",
+		Scopes:      [][]string{[]string{"readers.read"}, []string{"terminals.read"}},
 		Parameters: []Parameter{
 			{Name: "If-Modified-Since", Location: "header", Description: "Return the reader only if it has been modified after the specified timestamp given in the headers.\n\nTimestamps are accepted in the following formats:\n\n - HTTP Standard: [IMF format (RFC 5322)](https://www.rfc-editor.org/rfc/rfc5322#section-3.3), sometimes also referred to as [RFC 7231](https://www.rfc-editor.org/rfc/rfc7231#section-7.1.1.1).\n - RFC 3339: Used for timestamps in JSON payloads on this API.", Type: "string", Format: "", Required: false},
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
@@ -395,6 +424,7 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/readers/{reader_id}/checkout/{checkout_id}",
 		Summary:     "Get a Reader Checkout",
 		Description: "Get a Checkout for a Reader.",
+		Scopes:      [][]string{[]string{"readers.read"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Merchant Code", Type: "string", Format: "", Required: true},
 			{Name: "reader_id", Location: "path", Description: "The unique identifier of the Reader", Type: "string", Format: "", Required: true},
@@ -409,6 +439,7 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/readers/{reader_id}/settings",
 		Summary:     "Get Reader Settings",
 		Description: "Returns the menu lock settings for a Solo reader.\n\nFor an online reader, returns the current settings. For an offline reader,\nreturns the last saved settings, which may differ from its current configuration.\nReturns `404` if the reader is offline and no saved settings are available.\n\nThe response may include the menu lock PIN.",
+		Scopes:      [][]string{[]string{"readers.read"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "The merchant code of the account that owns the reader.", Type: "string", Format: "", Required: true},
 			{Name: "reader_id", Location: "path", Description: "The unique identifier of the reader.", Type: "string", Format: "", Required: true},
@@ -422,6 +453,7 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/readers/{reader_id}/status",
 		Summary:     "Get a Reader Status",
 		Description: "Provides the last known status for a Reader.\n\nThis endpoint allows you to retrieve updates from the connected card reader, including the current screen being displayed during the payment process and the device status (battery level, connectivity, and update state).\n\nSupported States\n\n* `IDLE` – Reader ready for next transaction\n* `SELECTING_TIP` – Waiting for tip input\n* `WAITING_FOR_CARD` – Awaiting card insert/tap\n* `WAITING_FOR_PIN` – Waiting for PIN entry\n* `WAITING_FOR_SIGNATURE` – Waiting for customer signature\n* `UPDATING_FIRMWARE` – Firmware update in progress\n\nDevice Status\n\n* `ONLINE` – Device connected and operational\n* `OFFLINE` – Device disconnected (last state persisted)\n\n**Note**: If the target device is a Solo, it must be in version 3.3.39.0 or higher.",
+		Scopes:      [][]string{[]string{"readers.read"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Merchant Code", Type: "string", Format: "", Required: true},
 			{Name: "reader_id", Location: "path", Description: "The unique identifier of the Reader", Type: "string", Format: "", Required: true},
@@ -435,6 +467,7 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/readers",
 		Summary:     "List Readers",
 		Description: "List all readers of the merchant.",
+		Scopes:      [][]string{[]string{"readers.read"}, []string{"terminals.read"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 		},
@@ -447,11 +480,12 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/readers/{reader_id}/terminate",
 		Summary:     "Terminate a Reader Checkout",
 		Description: "Terminate a Reader Checkout stops the current transaction on the target device.\n\nThis process is asynchronous and the actual termination may take some time to be performed on the device.\n\n\nThere are some caveats when using this endpoint:\n* The target device must be online, otherwise terminate won't be accepted\n* The action will succeed only if the device is waiting for cardholder action: e.g: waiting for card, waiting for PIN, etc.\n* There is no confirmation of the termination.\n\nIf a transaction is successfully terminated and `return_url` was provided on Checkout, the transaction status will be sent as `failed` to the provided URL.\n\n\n**Note**: If the target device is a Solo, it must be in version 3.3.28.0 or higher.",
+		Scopes:      [][]string{[]string{"readers.write"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Merchant Code", Type: "string", Format: "", Required: true},
 			{Name: "reader_id", Location: "path", Description: "The unique identifier of the Reader", Type: "string", Format: "", Required: true},
 		},
-		RequestBody: &RequestBody{Schema: "", Required: false},
+		RequestBody: &RequestBody{Schema: "", Required: false, Description: "A checkout initial attributes"},
 	},
 	{
 		ID:          "UpdateReader",
@@ -461,11 +495,12 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/readers/{reader_id}",
 		Summary:     "Update a Reader",
 		Description: "Updates a reader's name or metadata and returns the updated reader.\n\nProviding `metadata` replaces the entire metadata object; include all entries that should be retained. Omitted fields remain unchanged.",
+		Scopes:      [][]string{[]string{"readers.write"}, []string{"terminals.write"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 			{Name: "reader_id", Location: "path", Description: "The unique identifier of the reader.", Type: "string", Format: "", Required: true},
 		},
-		RequestBody: &RequestBody{Schema: "object", Required: true},
+		RequestBody: &RequestBody{Schema: "object", Required: true, Description: "", JSONSchema: []byte("{\"$defs\":{\"Metadata\":{\"additionalProperties\":true,\"description\":\"Set of user-defined key-value pairs attached to the object. Partial updates are not supported. When updating, always submit whole metadata. Maximum of 64 parameters are allowed in the object.\",\"example\":{},\"maxProperties\":64,\"type\":\"object\"}},\"properties\":{\"metadata\":{\"$ref\":\"#/$defs/Metadata\"},\"name\":{\"description\":\"Custom human-readable, user-defined name for easier identification of the reader.\",\"example\":\"Frontdesk\",\"maxLength\":500,\"type\":\"string\"}},\"type\":\"object\"}")},
 	},
 	{
 		ID:          "UpdateReaderSettings",
@@ -475,11 +510,12 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/readers/{reader_id}/settings",
 		Summary:     "Update Reader Settings",
 		Description: "Updates the menu lock settings for a Solo reader. The reader must be online.\nA successful response confirms that the reader applied the update.\n\nInclude at least one of `menu_lock.enabled` or `menu_lock.passcode`.\nOmitted settings keep their current values. The response contains only the\nsettings included in the request.\n\nWhen enabling menu lock for a reader without a PIN, include a four-digit PIN\nin `menu_lock.passcode` in the same request.",
+		Scopes:      [][]string{[]string{"readers.write"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "The merchant code of the account that owns the reader.", Type: "string", Format: "", Required: true},
 			{Name: "reader_id", Location: "path", Description: "The unique identifier of the reader.", Type: "string", Format: "", Required: true},
 		},
-		RequestBody: &RequestBody{Schema: "UpdateReaderSettingsRequest", Required: true},
+		RequestBody: &RequestBody{Schema: "UpdateReaderSettingsRequest", Required: true, Description: "Menu lock settings to update.", JSONSchema: []byte("{\"$defs\":{\"UpdateReaderSettingsRequest\":{\"description\":\"Menu lock settings to update for a Solo reader.\",\"example\":{\"menu_lock\":{\"enabled\":true,\"passcode\":\"1234\"}},\"properties\":{\"menu_lock\":{\"description\":\"Menu lock configuration. Provide at least one of `enabled` or `passcode`.\",\"minProperties\":1,\"properties\":{\"enabled\":{\"description\":\"Whether menu lock is enabled.\",\"example\":true,\"type\":\"boolean\"},\"passcode\":{\"description\":\"Four-digit PIN used to unlock the reader's menu.\",\"example\":\"1234\",\"format\":\"password\",\"pattern\":\"^[0-9]{4}$\",\"type\":\"string\"}},\"type\":\"object\"}},\"required\":[\"menu_lock\"],\"title\":\"UpdateReaderSettingsRequest\",\"type\":\"object\"}},\"$ref\":\"#/$defs/UpdateReaderSettingsRequest\"}")},
 	},
 	{
 		ID:          "GetReceipt",
@@ -489,6 +525,7 @@ var Operations = []Operation{
 		Path:        "/v1.1/receipts/{transaction_id}",
 		Summary:     "Retrieve receipt details",
 		Description: "Retrieves structured receipt data for a transaction belonging to the merchant specified by `mid`. The path accepts either the SumUp transaction ID or transaction code. Provide `tx_event_id` to include a specific transaction event, such as a refund, on the receipt.",
+		Scopes:      [][]string{[]string{"receipts.read"}, []string{"transactions.history"}},
 		Parameters: []Parameter{
 			{Name: "transaction_id", Location: "path", Description: "SumUp unique transaction ID or transaction code, e.g. TS7HDYLSKD.", Type: "string", Format: "", Required: true},
 			{Name: "mid", Location: "query", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
@@ -503,10 +540,11 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/roles",
 		Summary:     "Create a role",
 		Description: "Create a custom role for the merchant. Roles are defined by the set of permissions that they grant to the members that they are assigned to.",
+		Scopes:      [][]string{[]string{"user.subaccounts"}, []string{"roles.write"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 		},
-		RequestBody: &RequestBody{Schema: "object", Required: true},
+		RequestBody: &RequestBody{Schema: "object", Required: true, Description: "", JSONSchema: []byte("{\"$defs\":{\"Metadata\":{\"additionalProperties\":true,\"description\":\"Set of user-defined key-value pairs attached to the object. Partial updates are not supported. When updating, always submit whole metadata. Maximum of 64 parameters are allowed in the object.\",\"example\":{},\"maxProperties\":64,\"type\":\"object\"}},\"properties\":{\"description\":{\"description\":\"User-defined description of the role.\",\"example\":\"Manges the shop and the employees.\",\"type\":\"string\"},\"metadata\":{\"$ref\":\"#/$defs/Metadata\"},\"name\":{\"description\":\"User-defined name of the role.\",\"example\":\"Senior Shop Manager II\",\"type\":\"string\"},\"permissions\":{\"description\":\"User's permissions.\",\"example\":[\"catalog_access\",\"taxes_access\",\"members_access\"],\"items\":{\"type\":\"string\"},\"maxItems\":100,\"minItems\":1,\"type\":\"array\"}},\"required\":[\"name\",\"permissions\"],\"type\":\"object\"}")},
 	},
 	{
 		ID:          "DeleteMerchantRole",
@@ -516,6 +554,7 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/roles/{role_id}",
 		Summary:     "Delete a role",
 		Description: "Delete a custom role.",
+		Scopes:      [][]string{[]string{"user.subaccounts"}, []string{"roles.write"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 			{Name: "role_id", Location: "path", Description: "The ID of the role to retrieve.", Type: "string", Format: "", Required: true},
@@ -529,6 +568,7 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/roles/{role_id}",
 		Summary:     "Retrieve a role",
 		Description: "Retrieve a custom role by ID.",
+		Scopes:      [][]string{[]string{"user.subaccounts"}, []string{"roles.read"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 			{Name: "role_id", Location: "path", Description: "The ID of the role to retrieve.", Type: "string", Format: "", Required: true},
@@ -542,6 +582,7 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/roles",
 		Summary:     "List roles",
 		Description: "List merchant's custom roles.",
+		Scopes:      [][]string{[]string{"user.subaccounts"}, []string{"roles.read"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 		},
@@ -554,11 +595,12 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/roles/{role_id}",
 		Summary:     "Update a role",
 		Description: "Updates a custom role's name, description, or permissions and returns the updated role.\n\nProviding `permissions` replaces the role's permission list and changes the access granted to members assigned to that role. Omitted fields remain unchanged.",
+		Scopes:      [][]string{[]string{"user.subaccounts"}, []string{"roles.write"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 			{Name: "role_id", Location: "path", Description: "The ID of the role to retrieve.", Type: "string", Format: "", Required: true},
 		},
-		RequestBody: &RequestBody{Schema: "object", Required: true},
+		RequestBody: &RequestBody{Schema: "object", Required: true, Description: "", JSONSchema: []byte("{\"example\":{\"name\":\"Senior Shop Manager III\",\"permissions\":[\"catalog_edit\",\"taxes_access\",\"members_edit\"]},\"properties\":{\"description\":{\"description\":\"User-defined description of the role.\",\"example\":\"Manges the shop and the employees.\",\"type\":\"string\"},\"name\":{\"description\":\"User-defined name of the role.\",\"example\":\"Senior Shop Manager II\",\"type\":\"string\"},\"permissions\":{\"description\":\"User's permissions.\",\"example\":[\"catalog_access\",\"taxes_access\",\"members_access\"],\"items\":{\"type\":\"string\"},\"maxItems\":100,\"minItems\":1,\"type\":\"array\"}},\"type\":\"object\"}")},
 	},
 	{
 		ID:          "GetSaleV10",
@@ -568,6 +610,7 @@ var Operations = []Operation{
 		Path:        "/v1.0/merchants/{merchant_code}/sales/{sale_id}",
 		Summary:     "Get a sale",
 		Description: "Returns `Sale` for `sale_id`, including item lines and `payments[]`.\nNon-finalised sales are never returned; only fully-paid sales.",
+		Scopes:      [][]string{[]string{"sales.read"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "The merchant code.", Type: "string", Format: "", Required: true},
 			{Name: "sale_id", Location: "path", Description: "The sale ID.", Type: "string", Format: "", Required: true},
@@ -581,6 +624,7 @@ var Operations = []Operation{
 		Path:        "/v1.0/merchants/{merchant_code}/sales",
 		Summary:     "List sales",
 		Description: "Returns a paginated list of `Sale` objects. Results are sorted **newest first** by the\n**newest event** recorded for each sale. Pagination tokens follow that order.\n\nCovers the merchant’s **last two years** of sales. Non-finalised sales are never returned;\nonly fully-paid sales. Use `POST /sales/search` for filtered queries.",
+		Scopes:      [][]string{[]string{"sales.read"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "The merchant code.", Type: "string", Format: "", Required: true},
 			{Name: "pagination_token", Location: "query", Description: "Opaque token from the previous list response. Omit it on the first request. To load\nthe next page, pass the returned token unchanged. Not interchangeable with tokens\nfrom `POST /sales/search`.", Type: "string", Format: "", Required: false},
@@ -595,10 +639,11 @@ var Operations = []Operation{
 		Path:        "/v1.0/merchants/{merchant_code}/sales/search",
 		Summary:     "Search sales",
 		Description: "Returns a paginated list of `SaleSearchItem` rows matching filter criteria. Results are\nsorted **newest first** by **sale close date**.\n\nFilters from different categories stack with **logical AND**; multiple values in one array\nfield stack with **logical OR**. Results cover the merchant’s **last two years** of sales\n(narrow further with `start_date` / `end_date`). Pagination tokens are not interchangeable\nwith `GET /sales`.",
+		Scopes:      [][]string{[]string{"sales.read"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "The merchant code.", Type: "string", Format: "", Required: true},
 		},
-		RequestBody: &RequestBody{Schema: "SaleSearchRequest", Required: true},
+		RequestBody: &RequestBody{Schema: "SaleSearchRequest", Required: true, Description: "", JSONSchema: []byte("{\"$defs\":{\"SaleChannelFilter\":{\"description\":\"Sale channel filter value. Multi-select uses **OR** within this field.\",\"enum\":[\"POS\",\"ONLINE_PAYMENTS\",\"KIOSK\",\"ONLINE_STORE\",\"SOLO\",\"ORDER_AND_PAY\",\"INVOICE\",\"BOOKINGS\",\"ORDER_AGGREGATOR\",\"SUBSCRIPTIONS\",\"UNKNOWN\"],\"example\":\"POS\",\"type\":\"string\"},\"SaleLifecycleState\":{\"description\":\"Lifecycle state of the sale.\\nNon-finalised sales are never returned; only fully-paid sales.\",\"enum\":[\"CLOSED\"],\"example\":\"CLOSED\",\"type\":\"string\"},\"SalePaymentStatusFilter\":{\"description\":\"Payment outcome filter value. Multi-select uses **OR** within this field; combined with\\nother filters using **AND**.\\nOnly fully-paid closed sales are exposed. Refunded original sales remain searchable as\\n`PAID`; refunds are separate negative sales, not a `REFUNDED` sale-search outcome.\",\"enum\":[\"PAID\",\"CHARGED_BACK\"],\"example\":\"PAID\",\"type\":\"string\"},\"SaleSearchRequest\":{\"description\":\"Filter and pagination criteria for `POST /sales/search`. Filters from different categories\\nstack with **logical AND**; multiple values in one array field stack with **logical OR**.\\nResults cover the merchant’s **last two years** of sales (narrow further with `start_date` /\\n`end_date`). Results are sorted **newest first** by sale close date.\",\"properties\":{\"end_date\":{\"description\":\"Sale created **on or before** this instant (inclusive).\",\"example\":\"2026-06-02T23:59:59Z\",\"format\":\"date-time\",\"type\":\"string\"},\"pagination_limit\":{\"default\":10,\"description\":\"Maximum number of results per page.\",\"example\":10,\"maximum\":25,\"minimum\":1,\"type\":\"integer\"},\"pagination_token\":{\"description\":\"Opaque token from the previous search response. To load the next page, send it with\\nthe same filters. Not interchangeable with tokens from `GET /sales`.\",\"example\":\"66bcbtzelrubzeuzruzgu76678trncH\",\"type\":\"string\"},\"payment_statuses\":{\"description\":\"Filters rows by payment outcome. Multiple values match any of them (**OR**). The search\\nrow does not echo this value.\",\"example\":[\"PAID\"],\"items\":{\"$ref\":\"#/$defs/SalePaymentStatusFilter\"},\"type\":\"array\"},\"sale_statuses\":{\"description\":\"Filters rows by sale lifecycle (`state`). Multiple values match any of them (**OR**).\\nUses the same values as `Sale.state`. Non-finalised sales are never returned; only\\nfully-paid sales.\",\"example\":[\"CLOSED\"],\"items\":{\"$ref\":\"#/$defs/SaleLifecycleState\"},\"type\":\"array\"},\"sales_channels\":{\"description\":\"Sales channel filter. Multiple values match any of them (**OR**).\",\"example\":[\"POS\"],\"items\":{\"$ref\":\"#/$defs/SaleChannelFilter\"},\"type\":\"array\"},\"start_date\":{\"description\":\"Sale created **on or after** this instant (inclusive).\",\"example\":\"2026-06-01T00:00:00Z\",\"format\":\"date-time\",\"type\":\"string\"}},\"title\":\"SaleSearchRequest\",\"type\":\"object\"}},\"$ref\":\"#/$defs/SaleSearchRequest\"}")},
 	},
 	{
 		ID:          "CreateMerchantToken",
@@ -608,10 +653,11 @@ var Operations = []Operation{
 		Path:        "/v0.1/merchants/{merchant_code}/tokens",
 		Summary:     "Create a merchant token",
 		Description: "Creates a short-lived token for the merchant account identified by `merchant_code` and the requested actions.\n\nCall this endpoint from your backend using a [supported authentication method](https://developer.sumup.com/api/authentication). You must have access to the merchant account. Before returning the token, check that the user signed in to your application is allowed to accept payments for that account.\n\nPass the returned `access_token` to the SDK. The token expires 15 minutes after creation; use `expires_in` for its remaining lifetime. To continue after it expires, create a new token through this endpoint.",
+		Scopes:      [][]string{[]string{}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Unique code of the merchant account that will receive the payments.", Type: "string", Format: "", Required: true},
 		},
-		RequestBody: &RequestBody{Schema: "object", Required: true},
+		RequestBody: &RequestBody{Schema: "object", Required: true, Description: "Actions the merchant token should allow.", JSONSchema: []byte("{\"properties\":{\"actions\":{\"description\":\"Actions the token allows for this merchant account.\",\"example\":[\"checkout\"],\"items\":{\"enum\":[\"checkout\"],\"type\":\"string\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true}},\"required\":[\"actions\"],\"type\":\"object\"}")},
 	},
 	{
 		ID:          "GetTransactionV2.1",
@@ -621,6 +667,7 @@ var Operations = []Operation{
 		Path:        "/v2.1/merchants/{merchant_code}/transactions",
 		Summary:     "Retrieve a transaction",
 		Description: "Retrieves the full details of an identified transaction. The transaction resource is identified by a query parameter and *one* of following parameters is required:\n- `id`\n- `transaction_code`\n- `foreign_transaction_id`\n- `client_transaction_id`",
+		Scopes:      [][]string{[]string{"transactions.history"}, []string{"transactions.read"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 			{Name: "id", Location: "query", Description: "Retrieves the transaction resource with the specified transaction ID (the `id` parameter in the transaction resource).", Type: "string", Format: "", Required: false},
@@ -637,16 +684,17 @@ var Operations = []Operation{
 		Path:        "/v2.1/merchants/{merchant_code}/transactions/history",
 		Summary:     "List transactions",
 		Description: "Lists transaction history for the merchant, with optional filters for payment type, status, and date range. The response contains the current page in `items` and pagination query strings in `links`.\n\nTo request another page, use the query string from the relevant link's `href` with this history endpoint. Use `changes_since` when retrieving transactions modified since a previous synchronization, including transactions created earlier whose status has changed.",
+		Scopes:      [][]string{[]string{"transactions.history"}, []string{"transactions.read"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 			{Name: "transaction_code", Location: "query", Description: "Retrieves the transaction resource with the specified transaction code.", Type: "string", Format: "", Required: false},
-			{Name: "order", Location: "query", Description: "Sort direction for the transaction history. Use `ascending` or `descending`; the default is `ascending`.", Type: "string", Format: "", Required: false},
+			{Name: "order", Location: "query", Description: "Sort direction for the transaction history. Use `ascending` or `descending`; the default is `ascending`.", Type: "string", Format: "", Required: false, Enum: []string{"ascending", "descending"}},
 			{Name: "limit", Location: "query", Description: "Maximum number of transactions per page. Must be a positive integer. Defaults to `10` when omitted; a page can contain fewer results.", Type: "integer", Format: "", Required: false},
-			{Name: "users[]", Location: "query", Description: "Filters transactions by user email. For multiple values, repeat the query parameter, for example `users[]=first@example.com&users[]=second@example.com`.", Type: "array", Format: "", Required: false},
-			{Name: "statuses[]", Location: "query", Description: "Filters transactions by the listed final statuses. For multiple values, repeat the query parameter, for example `statuses[]=SUCCESSFUL&statuses[]=REFUNDED`.", Type: "array", Format: "", Required: false},
-			{Name: "payment_types[]", Location: "query", Description: "Filters the returned results by the specified list of payment types used for the transactions.", Type: "array", Format: "", Required: false},
-			{Name: "entry_modes[]", Location: "query", Description: "Filters the returned results by the specified list of entry modes.", Type: "array", Format: "", Required: false},
-			{Name: "types[]", Location: "query", Description: "Filters the returned results by the specified list of transaction types.", Type: "array", Format: "", Required: false},
+			{Name: "users[]", Location: "query", Description: "Filters transactions by user email. For multiple values, repeat the query parameter, for example `users[]=first@example.com&users[]=second@example.com`.", Type: "array", Format: "", Required: false, ItemType: "string"},
+			{Name: "statuses[]", Location: "query", Description: "Filters transactions by the listed final statuses. For multiple values, repeat the query parameter, for example `statuses[]=SUCCESSFUL&statuses[]=REFUNDED`.", Type: "array", Format: "", Required: false, Enum: []string{"SUCCESSFUL", "CANCELLED", "FAILED", "REFUNDED", "CHARGE_BACK"}, ItemType: "string"},
+			{Name: "payment_types[]", Location: "query", Description: "Filters the returned results by the specified list of payment types used for the transactions.", Type: "array", Format: "", Required: false, Enum: []string{"CASH", "POS", "ECOM", "RECURRING", "BITCOIN", "BALANCE", "MOTO", "BOLETO", "DIRECT_DEBIT", "APM", "UNKNOWN"}, ItemType: "string"},
+			{Name: "entry_modes[]", Location: "query", Description: "Filters the returned results by the specified list of entry modes.", Type: "array", Format: "", Required: false, Enum: []string{"none", "magstripe", "chip", "manual entry", "customer entry", "magstripe fallback", "contactless", "moto", "contactless magstripe", "boleto", "direct debit", "sofort", "ideal", "bancontact", "eps", "mybank", "satispay", "blik", "p24", "giropay", "pix", "qr code pix", "apple pay", "google pay", "sumup gift card", "paypal", "twint", "iris", "sumup pay", "na"}, ItemType: "string"},
+			{Name: "types[]", Location: "query", Description: "Filters the returned results by the specified list of transaction types.", Type: "array", Format: "", Required: false, Enum: []string{"PAYMENT", "REFUND", "CHARGE_BACK"}, ItemType: "string"},
 			{Name: "changes_since", Location: "query", Description: "Filters the results by the latest modification time of resources and returns only transactions that are modified *at or after* the specified timestamp (in [ISO8601](https://en.wikipedia.org/wiki/ISO_8601) format).", Type: "string", Format: "date-time", Required: false},
 			{Name: "newest_time", Location: "query", Description: "Filters the results by the creation time of resources and returns only transactions that are created *before* the specified timestamp (in [ISO8601](https://en.wikipedia.org/wiki/ISO_8601) format).", Type: "string", Format: "date-time", Required: false},
 			{Name: "newest_ref", Location: "query", Description: "Pagination reference that returns results before the specified reference. Use the value from a returned pagination link rather than constructing it yourself. This parameter takes precedence over `newest_time` when both are provided.", Type: "string", Format: "", Required: false},
@@ -662,10 +710,11 @@ var Operations = []Operation{
 		Path:        "/v1.0/merchants/{merchant_code}/payments/{transaction_id}/refunds",
 		Summary:     "Refund a transaction",
 		Description: "Refunds a transaction identified by its SumUp transaction ID. Omit the request body to request a full refund, or provide `amount` for a partial refund in the transaction's currency.\n\nRetrieve the transaction afterwards to inspect its refunded amount and refund events. The transaction must be eligible for a refund; see the error responses for invalid amounts, permissions, and processing failures.",
+		Scopes:      [][]string{[]string{"payments"}, []string{"refunds.write"}},
 		Parameters: []Parameter{
 			{Name: "merchant_code", Location: "path", Description: "Short unique identifier for the merchant.", Type: "string", Format: "", Required: true},
 			{Name: "transaction_id", Location: "path", Description: "Unique identifier of the transaction.", Type: "string", Format: "", Required: true},
 		},
-		RequestBody: &RequestBody{Schema: "object", Required: false},
+		RequestBody: &RequestBody{Schema: "object", Required: false, Description: "Optional amount for partial refunds.", JSONSchema: []byte("{\"description\":\"Optional amount for partial refunds of transactions.\",\"properties\":{\"amount\":{\"description\":\"Amount to refund in minor units of the transaction's currency, for example `500` for EUR 5.00. It must be greater than zero and cannot exceed the amount eligible for a refund. Eligibility depends on the transaction and country/currency rules. If omitted, the system requests a full refund.\",\"example\":500,\"minimum\":0,\"type\":\"integer\"}},\"type\":\"object\"}")},
 	},
 }
