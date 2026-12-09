@@ -43,11 +43,11 @@ func NewRoot(stdin io.Reader, stdout, stderr io.Writer) *cli.Command {
 			},
 			&cli.BoolFlag{
 				Name:  "json",
-				Usage: "Output results in JSON format instead of human-readable tables.",
+				Usage: "Output local command results as JSON. API commands always output JSON.",
 			},
 			&cli.BoolFlag{
-				Name:  "exact-timestamps",
-				Usage: "Show timestamp fields using the exact local time instead of relative strings.",
+				Name:   "exact-timestamps",
+				Hidden: true,
 			},
 		},
 		Metadata: map[string]any{},

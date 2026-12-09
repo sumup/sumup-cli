@@ -3,9 +3,6 @@ package codesamples
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
-	"io"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,13 +12,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/urfave/cli/v3"
-
-	sumup "github.com/sumup/sumup-go"
-	sumupclient "github.com/sumup/sumup-go/client"
 
 	"github.com/sumup/sumup-cli/internal/apicommands"
-	"github.com/sumup/sumup-cli/internal/app"
 	"github.com/sumup/sumup-cli/internal/commands"
 )
 
@@ -55,36 +47,25 @@ func TestGenerate(t *testing.T) {
 		}
 		seen[sample.ID] = struct{}{}
 
-		command := exec.CommandContext(t.Context(), "sh", "-n")
-		command.Stdin = strings.NewReader(sample.Source)
-		output, err := command.CombinedOutput()
-		assert.NoError(t, err, "sample %q is not valid shell syntax:\n%s\n%s", sample.ID, sample.Source, output)
 	}
 
 	createCheckout := sampleByID(t, catalog.Samples, "CreateCheckout.Checkout")
 	assert.Equal(t, "Checkout", createCheckout.Example)
-	assert.Contains(t, sampleByID(t, catalog.Samples, "CreateCheckout.HostedCheckout").Source, "--hosted-checkout")
-	assert.NotContains(t, createCheckout.Source, "--hosted-checkout")
-	assert.Equal(t, `sumup checkouts create \
-  --reference "f00a8f74-b05d-4605-bd73-2a901bae5802" \
-  --amount "10.1" \
-  --currency "EUR" \
-  --merchant-code "MH4H92C7" \
-  --description "Purchase" \
-  --redirect-url "https://sumup.com" \
-  --valid-until "2030-12-31T23:59:59Z"
-`, createCheckout.Source)
-	assert.Equal(t, `sumup merchants persons get "pers_5AKFHN2KSK8D3TS79DJE3P3A2Z" \
-  --merchant-code "MK10CL2A"
-`, sampleByID(t, catalog.Samples, "GetPerson").Source)
-	assert.Contains(t, sampleByID(t, catalog.Samples, "UpdateCheckout").Source, `--description "Updated purchase"`)
+	assert.Contains(t, sampleByID(t, catalog.Samples, "CreateCheckout.HostedCheckout").Source, `"hosted_checkout":{"enabled":true}`)
+	assert.NotContains(t, createCheckout.Source, "hosted_checkout")
+	assert.Contains(t, createCheckout.Source, `--body '{"amount":10.1,`)
+	assert.Contains(t, createCheckout.Source, `"checkout_reference":"f00a8f74-b05d-4605-bd73-2a901bae5802"`)
+	assert.Contains(t, createCheckout.Source, `"merchant_code":"MH4H92C7"`)
+	assert.Contains(t, sampleByID(t, catalog.Samples, "GetPerson").Source, "sumup merchants persons get 'pers_5AKFHN2KSK8D3TS79DJE3P3A2Z'")
+	assert.Contains(t, sampleByID(t, catalog.Samples, "UpdateCheckout").Source, `"description":"Updated purchase"`)
 	assert.Contains(t, sampleByID(t, catalog.Samples, "CreateGoReaderCheckout").Source, "sumup readers go-checkout")
 	assert.Contains(t, sampleByID(t, catalog.Samples, "CreateMerchantMember").Source, "sumup members create")
 	assert.NotContains(t, sampleByID(t, catalog.Samples, "CreateMerchantMember").Source, "members invite")
+	assert.Contains(t, sampleByID(t, catalog.Samples, "UpdateMerchantMember").Source, `--body '{"roles":["role_manager"]}'`)
 	assert.Equal(t, "# not supported", sampleByID(t, catalog.Samples, "ProcessCheckout.ProcessToken").Source)
-	assert.Contains(t, sampleByID(t, catalog.Samples, "CreateMerchantToken").Source, `--action "checkout"`)
-	assert.Contains(t, sampleByID(t, catalog.Samples, "CreateMerchantToken").Source, "--json \\\n")
-	assert.Contains(t, sampleByID(t, catalog.Samples, "UpdateReaderSettings").Source, "--menu-lock-enabled \\\n")
+	assert.Contains(t, sampleByID(t, catalog.Samples, "CreateMerchantToken").Source, `"actions":["checkout"]`)
+	assert.Contains(t, sampleByID(t, catalog.Samples, "UpdateReaderSettings").Source, `"menu_lock":{"enabled":true`)
+	assert.Contains(t, sampleByID(t, catalog.Samples, "GetTransactionV2.1").Source, "--id ")
 
 	encodedSample, err := json.Marshal(sampleByID(t, catalog.Samples, "CreateCheckout.Checkout"))
 	require.NoError(t, err)
@@ -106,7 +87,7 @@ func TestGenerateWithSpecIncludesFullAndPartialRefunds(t *testing.T) {
 	delete(media, "example")
 	media["examples"] = map[string]*namedExample{
 		"FullRefund":    {Value: json.RawMessage(`{}`)},
-		"PartialRefund": {Value: json.RawMessage(`{"amount":24.42}`)},
+		"PartialRefund": {Value: json.RawMessage(`{"amount":2442}`)},
 	}
 	encoded, err := json.Marshal(spec)
 	require.NoError(t, err)
@@ -118,8 +99,10 @@ func TestGenerateWithSpecIncludesFullAndPartialRefunds(t *testing.T) {
 	require.NoError(t, err)
 	full := sampleByID(t, catalog.Samples, "RefundTransaction.FullRefund")
 	partial := sampleByID(t, catalog.Samples, "RefundTransaction.PartialRefund")
-	assert.NotContains(t, full.Source, "--amount")
-	assert.Contains(t, partial.Source, `--amount "24.42"`)
+	assert.NotContains(t, full.Source, "--body")
+	assert.Contains(t, full.Source, "--force")
+	assert.Contains(t, partial.Source, `--body '{"amount":2442}'`)
+	assert.Contains(t, partial.Source, "--force")
 	assert.Equal(t, "examples-preview", catalog.OpenAPIVersion)
 	assert.Equal(t, "FullRefund", full.Example)
 	assert.Equal(t, "PartialRefund", partial.Example)
@@ -148,85 +131,51 @@ func TestGenerateRequiresVersion(t *testing.T) {
 	require.EqualError(t, err, "cli version is required")
 }
 
-func TestBooleanInvocations(t *testing.T) {
+func TestGeneratedSamplesRunOffline(t *testing.T) {
 	t.Parallel()
 
-	for _, enabled := range []bool{true, false} {
-		name := "enabled"
-		wantFlag := "--menu-lock-enabled"
-		if !enabled {
-			name = "disabled"
-			wantFlag += "=false"
+	catalog, err := Generate("v1.2.3", "")
+	require.NoError(t, err)
+	for _, sample := range catalog.Samples {
+		if sample.Source == unsupportedSample {
+			continue
 		}
-		t.Run(name, func(t *testing.T) {
+		t.Run(sample.ID, func(t *testing.T) {
 			t.Parallel()
 
-			bound := boundCommand{
-				path: "readers settings update",
-				command: &cli.Command{Flags: []cli.Flag{
-					&cli.BoolFlag{Name: "menu-lock-enabled"},
-				}},
-			}
-			example := operationExample{
-				body:         map[string]any{"menu_lock": map[string]any{"enabled": enabled}},
-				bodyProvided: true,
-			}
-
-			invocation, err := buildInvocation(&openAPIDocument{}, bound, example)
-
+			// Parse the published shell source by substituting a function that reports its arguments.
+			command := exec.CommandContext(t.Context(), "sh", "-c", `sumup() { printf '%s\000' "$@"; }`+"\n"+sample.Source)
+			output, err := command.Output()
 			require.NoError(t, err)
-			assert.Equal(t, []string{"sumup", "readers", "settings", "update", wantFlag}, invocation.args())
-			assert.Equal(t, "sumup readers settings update \\\n  "+wantFlag+"\n", invocation.source())
+
+			args := []string{"sumup", "--base-url", "https://api.test"}
+			args = append(args, strings.Split(strings.TrimSuffix(string(output), "\x00"), "\x00")...)
+			args = append(args, "--dry-run")
+			var stdout, stderr bytes.Buffer
+			exitCode := commands.Run(t.Context(), args, strings.NewReader(""), &stdout, &stderr)
+			require.Zero(t, exitCode, "%s\n%s", sample.Source, stderr.String())
+
+			var preview struct {
+				Method string `json:"method"`
+				URL    string `json:"url"`
+			}
+			require.NoError(t, json.Unmarshal(stdout.Bytes(), &preview))
+			assert.Equal(t, sample.HTTPMethod, preview.Method)
+			assert.Contains(t, preview.URL, "https://api.test/")
+			assert.NotContains(t, preview.URL, "{")
+			assert.Empty(t, stderr.String())
 		})
 	}
 }
 
-func TestGeneratedInvocationsReachAPITransport(t *testing.T) {
-	t.Setenv("SUMUP_MERCHANT_CODE", "M123")
-	for _, operation := range apicommands.Operations {
-		t.Run(operation.ID, func(t *testing.T) {
-			if operation.Unsupported {
-				return
-			}
-			resourceCommands := commands.All()
-			commandsByOperation := boundCommandsByOperation(resourceCommands)
-			bound, err := commandForOperation(operation.ID, commandsByOperation[operation.ID])
-			require.NoError(t, err)
-			spec, err := loadPinnedSpec()
-			require.NoError(t, err)
-			for _, example := range spec.examplesFor(operation.HTTPMethod, operation.Path) {
-				invocation, err := buildInvocation(spec, bound, example)
-				require.NoError(t, err)
+func TestShellQuotePreservesLiteralPayload(t *testing.T) {
+	t.Parallel()
 
-				transportError := errors.New("sample reached API transport")
-				called := false
-				httpClient := &http.Client{Transport: sampleRoundTripFunc(func(*http.Request) (*http.Response, error) {
-					called = true
-					return nil, transportError
-				})}
-				appCtx := &app.Context{
-					Client:       sumup.NewClient(sumupclient.WithClient(httpClient), sumupclient.WithBaseURL("https://api.test")),
-					Output:       io.Discard,
-					StatusOutput: io.Discard,
-				}
-				root := &cli.Command{
-					Name:     "sumup",
-					Commands: resourceCommands,
-					Flags: []cli.Flag{
-						&cli.BoolFlag{Name: "json", Destination: &appCtx.JSONOutput},
-					},
-					Metadata: map[string]any{
-						app.ContextKey: appCtx,
-					},
-				}
-
-				err = root.Run(t.Context(), invocation.args())
-
-				assert.True(t, called, "sample failed before making an API request: %v", err)
-				require.ErrorIs(t, err, transportError)
-			}
-		})
-	}
+	value := `{"text":"It's $(printf expanded) and $USER","enabled":false}`
+	command := exec.CommandContext(t.Context(), "sh", "-c", "printf %s "+shellQuote(value))
+	result, err := command.Output()
+	require.NoError(t, err)
+	assert.Equal(t, value, string(result))
 }
 
 func TestCommandForOperationRejectsDuplicates(t *testing.T) {
@@ -246,10 +195,4 @@ func sampleByID(t *testing.T, samples []Sample, id string) Sample {
 	}
 	t.Fatalf("sample %q not found", id)
 	return Sample{}
-}
-
-type sampleRoundTripFunc func(*http.Request) (*http.Response, error)
-
-func (function sampleRoundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) {
-	return function(request)
 }

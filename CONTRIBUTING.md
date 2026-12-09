@@ -28,9 +28,12 @@ Formatting and linting require `golangci-lint`. Use the version set by
 
 ## API command coverage
 
-CLI commands are written by hand. The operation catalog is generated from the
-OpenAPI document included with the `sumup-go` version in `go.mod`. It lists
-operation IDs, SDK clients and methods, HTTP paths, parameters, and request body metadata.
+The CLI builds its API command tree from the generated operation catalog.
+The generator reads the OpenAPI document distributed with the `sumup-go`
+version in `go.mod`. Tags and method names determine command paths, with
+a short mapping for existing command names. HTTP requests use the method,
+path, parameters, and body from the catalog. The SDK still powers the
+interactive merchant picker and `context get --verify`.
 
 After updating `sumup-go`, regenerate the catalog:
 
@@ -38,11 +41,9 @@ After updating `sumup-go`, regenerate the catalog:
 make generate
 ```
 
-Update the generator rather than editing `internal/apicommands/catalog.gen.go`
-by hand. API commands link to an OpenAPI operation ID with `apicommands.Bind`
-in their command definitions. Tests check that each supported operation has
-exactly one command and that the catalog matches the SDK. CI also checks that
-the generated catalog is up to date.
+Make contract changes in the source OpenAPI or generator, then regenerate
+`internal/apicommands/catalog.gen.go`. CI checks that the catalog is up to
+date and every supported operation is reachable through one command.
 
 ## Developer portal code samples
 

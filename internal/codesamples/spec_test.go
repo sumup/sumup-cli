@@ -124,29 +124,3 @@ func TestExampleForWalksPropertyExamplesWhenRequestExampleIsMissing(t *testing.T
 		"nested": map[string]any{"email": "user@example.com"},
 	}, example.body)
 }
-
-func TestLookupExampleMapsCLIFlagsOntoNestedProperties(t *testing.T) {
-	t.Parallel()
-
-	values := flattenExample(map[string]any{
-		"checkout_reference": "ref-1",
-		"personal_details": map[string]any{
-			"email": "user@example.com",
-			"address": map[string]any{
-				"line_1": "Sample street",
-			},
-		},
-	})
-
-	reference, ok := lookupExample("reference", values)
-	require.True(t, ok)
-	assert.Equal(t, "ref-1", reference)
-
-	email, ok := lookupExample("email", values)
-	require.True(t, ok)
-	assert.Equal(t, "user@example.com", email)
-
-	line, ok := lookupExample("address-line-1", values)
-	require.True(t, ok)
-	assert.Equal(t, "Sample street", line)
-}

@@ -6,8 +6,6 @@ require (
 	charm.land/bubbles/v2 v2.2.2
 	charm.land/bubbletea/v2 v2.1.3
 	charm.land/lipgloss/v2 v2.1.1
-	github.com/mergestat/timediff v0.0.4
-	github.com/shopspring/decimal v1.6.0
 	github.com/stretchr/testify v1.12.1
 	github.com/sumup/sumup-go v0.22.2
 	github.com/urfave/cli-docs/v3 v3.2.0

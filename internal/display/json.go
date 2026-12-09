@@ -12,15 +12,6 @@ func PrintJSON(w io.Writer, v any) error {
 	if err != nil {
 		return fmt.Errorf("marshal json: %w", err)
 	}
-	return writeln(w, string(data))
-}
-
-func writeln(w io.Writer, args ...any) error {
-	_, err := fmt.Fprintln(w, args...)
-	return err
-}
-
-func writef(w io.Writer, format string, args ...any) error {
-	_, err := fmt.Fprintf(w, format, args...)
+	_, err = fmt.Fprintln(w, string(data))
 	return err
 }

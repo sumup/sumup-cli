@@ -3,18 +3,17 @@
 package codesamples
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/urfave/cli/v3"
 
 	"github.com/sumup/sumup-cli/internal/apicommands"
 	"github.com/sumup/sumup-cli/internal/commands"
-	"github.com/sumup/sumup-cli/internal/currency"
+	"github.com/sumup/sumup-cli/internal/commands/api"
 )
 
 const (
@@ -63,13 +62,7 @@ type commandInvocation struct {
 	flags     []sampleFlag
 }
 
-type sampleFlag struct {
-	name    string
-	value   string
-	boolean bool
-}
-
-var argumentPattern = regexp.MustCompile(`[<\[]([a-z0-9-]+)[>\]]`)
+type sampleFlag []string
 
 // Generate builds a deterministic sample catalog for the current CLI command
 // tree and generated OpenAPI operation catalog.
@@ -195,155 +188,95 @@ func renderCommand(document *openAPIDocument, bound boundCommand, example operat
 }
 
 func buildInvocation(document *openAPIDocument, bound boundCommand, example operationExample) (commandInvocation, error) {
+	id, _ := apicommands.OperationID(bound.command)
+	operation, ok := apicommands.Lookup(id)
+	if !ok {
+		return commandInvocation{}, fmt.Errorf("no OpenAPI operation for %q", bound.path)
+	}
 	invocation := commandInvocation{path: strings.Fields(bound.path)}
-	if operationID, _ := apicommands.OperationID(bound.command); operationID == "CreateMerchantToken" {
-		invocation.flags = append(invocation.flags, sampleFlag{name: "json", boolean: true})
+	for _, name := range api.PathInputs(operation) {
+		values := sampleParameter(document, example, name, "path")
+		if len(values) != 1 || values[0] == "" {
+			return commandInvocation{}, fmt.Errorf("no sample value for path parameter %q", name)
+		}
+		value := values[0]
+		if name == "merchant_code" {
+			invocation.flags = append(invocation.flags, sampleFlag{"--merchant-code", value})
+		} else {
+			invocation.arguments = append(invocation.arguments, value)
+		}
 	}
-	for _, match := range argumentPattern.FindAllStringSubmatch(bound.command.ArgsUsage, -1) {
-		value, ok := argumentValue(document, example, match[1])
-		if !ok {
-			return commandInvocation{}, fmt.Errorf("no sample value for argument %q", match[1])
-		}
-		invocation.arguments = append(invocation.arguments, value)
-	}
-
-	flattened := flattenExample(example.body)
-	for _, flag := range bound.command.Flags {
-		name := flag.Names()[0]
-		required := flagRequired(flag)
-		_, inBody := lookupExample(name, flattened)
-		allowSchema := required || name == "merchant-code" || !example.bodyProvided
-		if !required && name != "merchant-code" && !inBody && example.bodyProvided {
+	for _, parameter := range operation.Parameters {
+		// The API requires one transaction selector. Its schema has four optional alternatives.
+		transactionID := id == "GetTransactionV2.1" && parameter.Name == "id"
+		if parameter.Location == "path" || (!parameter.Required && !transactionID) {
 			continue
 		}
-
-		values, ok := flagValues(document, example, flattened, name, required || name == "merchant-code", allowSchema)
-		if !ok {
-			if required {
-				return commandInvocation{}, fmt.Errorf("no sample value for flag --%s", name)
-			}
-			continue
-		}
-
-		boolean := flagBoolean(flag)
-		if boolean {
-			if len(values) == 0 {
-				continue
-			}
-			invocation.flags = append(invocation.flags, sampleFlag{name: name, value: values[0], boolean: true})
-			continue
+		name := "--" + api.ParameterName(parameter)
+		values := sampleParameter(document, example, parameter.Name, parameter.Location)
+		if len(values) == 0 {
+			return commandInvocation{}, fmt.Errorf("no sample value for %s", name)
 		}
 		for _, value := range values {
-			invocation.flags = append(invocation.flags, sampleFlag{name: name, value: value})
+			if parameter.Type == "boolean" {
+				if value != "true" && value != "false" {
+					return commandInvocation{}, fmt.Errorf("sample value for %s must be a boolean", name)
+				}
+				invocation.flags = append(invocation.flags, sampleFlag{name + "=" + value})
+			} else {
+				invocation.flags = append(invocation.flags, sampleFlag{name, value})
+			}
 		}
+	}
+	if operation.RequestBody != nil && (sampleHasBody(example) || operation.RequestBody.Required) {
+		if example.body == nil && !example.bodyProvided {
+			return commandInvocation{}, errors.New("no sample for required JSON body")
+		}
+		encoded, err := json.Marshal(example.body)
+		if err != nil {
+			return commandInvocation{}, fmt.Errorf("encode sample body: %w", err)
+		}
+		invocation.flags = append(invocation.flags, sampleFlag{"--body", string(encoded)})
+	}
+	if slices.ContainsFunc(bound.command.Flags, func(flag cli.Flag) bool {
+		return slices.Contains(flag.Names(), "force")
+	}) {
+		invocation.flags = append(invocation.flags, sampleFlag{"--force"})
 	}
 	return invocation, nil
 }
 
-func argumentValue(document *openAPIDocument, example operationExample, name string) (string, bool) {
-	if value, ok := example.parameterExample(document, name); ok {
-		formatted := formatExampleValue(value)
-		if len(formatted) > 0 {
-			return formatted[0], true
-		}
+func sampleParameter(document *openAPIDocument, example operationExample, name, location string) []string {
+	parameter := example.parameter(name, location)
+	value, ok := document.parameterExample(parameter)
+	if !ok && parameter != nil {
+		value = document.schemaFallback(parameter.Schema)
 	}
-	parameter := example.parameter(name)
-	if parameter != nil {
-		if fallback := document.schemaFallback(parameter.Schema); fallback != nil {
-			formatted := formatExampleValue(fallback)
-			if len(formatted) > 0 {
-				return formatted[0], true
-			}
-		}
-	}
-	return "", false
+	return parameterValues(value)
 }
 
-func flagValues(document *openAPIDocument, example operationExample, flattened map[string]any, name string, fromParameters, allowSchema bool) ([]string, bool) {
-	if value, ok := lookupExample(name, flattened); ok {
-		formatted := formatExampleValue(value)
-		if name == "currency" {
-			if supported, ok := supportedCurrencyValue(document, formatted); ok {
-				return []string{supported}, true
-			}
-		} else if len(formatted) > 0 {
-			return formatted, true
-		}
+func sampleHasBody(example operationExample) bool {
+	if object, ok := example.body.(map[string]any); ok {
+		return len(object) > 0
 	}
-	if fromParameters {
-		if value, ok := example.parameterExample(document, name); ok {
-			formatted := formatExampleValue(value)
-			if len(formatted) > 0 {
-				return formatted, true
-			}
-		}
-	}
-	if allowSchema {
-		if property := document.propertySchema(example.bodySchema, name); property != nil {
-			if value, ok := document.schemaExample(property, nil); ok {
-				formatted := formatExampleValue(value)
-				if len(formatted) > 0 {
-					return formatted, true
-				}
-			}
-			if fromParameters {
-				if fallback := document.schemaFallback(property); fallback != nil {
-					formatted := formatExampleValue(fallback)
-					if len(formatted) > 0 {
-						return formatted, true
-					}
-				}
-			}
-		}
-	}
-	if fromParameters {
-		parameter := example.parameter(name)
-		if parameter != nil {
-			if fallback := document.schemaFallback(parameter.Schema); fallback != nil {
-				formatted := formatExampleValue(fallback)
-				if len(formatted) > 0 {
-					return formatted, true
-				}
-			}
-		}
-	}
-	return nil, false
+	return example.bodyProvided || example.body != nil
 }
 
-func supportedCurrencyValue(document *openAPIDocument, formatted []string) (string, bool) {
-	if len(formatted) == 1 {
-		if _, err := currency.Parse(formatted[0]); err == nil {
-			return formatted[0], true
+func parameterValues(value any) []string {
+	switch value := value.(type) {
+	case []any:
+		var values []string
+		for _, item := range value {
+			values = append(values, parameterValues(item)...)
 		}
+		return values
+	case string:
+		return []string{value}
+	case bool, int, float64, json.Number:
+		return []string{fmt.Sprint(value)}
+	default:
+		return nil
 	}
-	if document.Components.Schemas == nil {
-		return "", false
-	}
-	value, ok := document.schemaExample(document.Components.Schemas["Currency"], nil)
-	if !ok {
-		return "", false
-	}
-	text, ok := value.(string)
-	if !ok {
-		return "", false
-	}
-	if _, err := currency.Parse(text); err != nil {
-		return "", false
-	}
-	return text, true
-}
-
-func flagRequired(flag cli.Flag) bool {
-	requirement, ok := flag.(interface{ IsRequired() bool })
-	return ok && requirement.IsRequired()
-}
-
-func flagBoolean(flag cli.Flag) bool {
-	if _, ok := flag.(*cli.BoolFlag); ok {
-		return true
-	}
-	boolean, ok := flag.(interface{ IsBoolFlag() bool })
-	return ok && boolean.IsBoolFlag()
 }
 
 func (invocation commandInvocation) source() string {
@@ -355,38 +288,16 @@ func (invocation commandInvocation) source() string {
 	source.WriteString(strings.Join(words, " "))
 	for _, flag := range invocation.flags {
 		source.WriteString(" \\\n  ")
-		source.WriteString("--")
-		source.WriteString(flag.name)
-		if flag.boolean && flag.value == "false" {
-			source.WriteString("=false")
-		} else if !flag.boolean {
+		source.WriteString(flag[0])
+		if len(flag) == 2 {
 			source.WriteByte(' ')
-			source.WriteString(shellQuote(flag.value))
+			source.WriteString(shellQuote(flag[1]))
 		}
 	}
 	source.WriteByte('\n')
 	return source.String()
 }
 
-func (invocation commandInvocation) args() []string {
-	args := append([]string{"sumup"}, invocation.path...)
-	args = append(args, invocation.arguments...)
-	for _, flag := range invocation.flags {
-		name := "--" + flag.name
-		if flag.boolean && flag.value == "false" {
-			name += "=false"
-		}
-		args = append(args, name)
-		if !flag.boolean {
-			args = append(args, flag.value)
-		}
-	}
-	return args
-}
-
 func shellQuote(value string) string {
-	if strings.HasPrefix(value, "$") {
-		return `"` + value + `"`
-	}
-	return strconv.Quote(value)
+	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
 }

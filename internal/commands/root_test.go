@@ -2,9 +2,7 @@ package commands_test
 
 import (
 	"bytes"
-	"context"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -13,11 +11,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	sumup "github.com/sumup/sumup-go"
-	sumupclient "github.com/sumup/sumup-go/client"
-	"github.com/urfave/cli/v3"
 
-	"github.com/sumup/sumup-cli/internal/app"
 	"github.com/sumup/sumup-cli/internal/commands"
 	"github.com/sumup/sumup-cli/internal/config"
 )
@@ -59,28 +53,9 @@ func TestNewRoot(t *testing.T) {
 
 				stdout.Reset()
 				root = commands.NewRoot(strings.NewReader(""), &stdout, &stderr)
-				before := root.Before
-				root.Before = func(ctx context.Context, cmd *cli.Command) (context.Context, error) {
-					ctx, err := before(ctx, cmd)
-					if err != nil {
-						return ctx, err
-					}
-					appCtx, err := app.GetAppContext(cmd)
-					if err != nil {
-						return ctx, err
-					}
-					appCtx.Client = sumup.NewClient(
-						sumupclient.WithBaseURL("https://api.test"),
-						sumupclient.WithClient(&http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
-							assert.Equal(t, "/v1/merchants/"+scenario.code, request.URL.Path)
-							return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("{}"))}, nil
-						})}),
-					)
-					return ctx, nil
-				}
-				resourceArgs := append([]string{"sumup", "--json", "merchants", "get"}, scenario.flags...)
+				resourceArgs := append([]string{"sumup", "merchants", "get", "--dry-run"}, scenario.flags...)
 				require.NoError(t, root.Run(t.Context(), resourceArgs))
-				assert.NotEmpty(t, stdout.String())
+				assert.Contains(t, stdout.String(), "/v1/merchants/"+scenario.code)
 				assert.Empty(t, stderr.String())
 			})
 		}
