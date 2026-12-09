@@ -35,6 +35,8 @@ func All() []*cli.Command {
 		receipts.NewCommand(),
 		roles.NewCommand(),
 		sales.NewCommand(),
+		newSchemaCommand(),
+		newSearchCommand(),
 		tokens.NewCommand(),
 		transactions.NewCommand(),
 		version.NewCommand(),

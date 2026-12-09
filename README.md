@@ -46,6 +46,15 @@ sumup checkouts create --help
 
 Add `--help` to any command to see its options.
 
+Search the installed commands by task, or inspect a command's flags and API endpoint:
+
+```bash
+sumup search "refund a payment"
+sumup schema transactions refund
+```
+
+Both commands work offline and write JSON to stdout.
+
 ## Choose a Merchant
 
 Save a default merchant so you do not need to repeat `--merchant-code`:
