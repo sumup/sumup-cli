@@ -3,17 +3,13 @@ package codesamples
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
-)
 
-const sdkModule = "github.com/sumup/sumup-go"
+	"github.com/sumup/sumup-cli/internal/openapi"
+)
 
 type openAPIDocument struct {
 	Info struct {
@@ -82,13 +78,6 @@ type specSchema struct {
 	AnyOf      []*specSchema          `json:"anyOf"`
 }
 
-type moduleInfo struct {
-	Path    string
-	Version string
-	Dir     string
-	Replace *moduleInfo
-}
-
 type operationExample struct {
 	name         string
 	summary      string
@@ -98,43 +87,10 @@ type operationExample struct {
 	parameters   []*parameter
 }
 
-func loadPinnedSpec() (*openAPIDocument, error) {
-	path, err := pinnedSpecPath()
+func parseSpecFile(path string) (*openAPIDocument, error) {
+	spec, err := openapi.Read(path)
 	if err != nil {
 		return nil, err
-	}
-	return parseSpecFile(path)
-}
-
-func pinnedSpecPath() (string, error) {
-	command := exec.Command("go", "list", "-m", "-json", sdkModule)
-	output, err := command.Output()
-	if err != nil {
-		if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
-			return "", fmt.Errorf("resolve pinned SDK module: %s", strings.TrimSpace(string(exitErr.Stderr)))
-		}
-		return "", fmt.Errorf("resolve pinned SDK module: %w", err)
-	}
-
-	var module moduleInfo
-	if err := json.Unmarshal(output, &module); err != nil {
-		return "", fmt.Errorf("decode pinned SDK module: %w", err)
-	}
-	moduleDir := module.Dir
-	if module.Replace != nil {
-		moduleDir = module.Replace.Dir
-	}
-	if moduleDir == "" {
-		return "", errors.New("pinned SDK module has no resolved directory")
-	}
-
-	return filepath.Join(moduleDir, "openapi.json"), nil
-}
-
-func parseSpecFile(path string) (*openAPIDocument, error) {
-	spec, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("read OpenAPI document: %w", err)
 	}
 	return parseSpec(spec)
 }

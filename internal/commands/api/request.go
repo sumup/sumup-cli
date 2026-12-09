@@ -15,15 +15,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
-	"unicode"
 
 	"github.com/urfave/cli/v3"
 	"golang.org/x/term"
 
 	"github.com/sumup/sumup-cli/internal/apicommands"
 	"github.com/sumup/sumup-cli/internal/app"
-	"github.com/sumup/sumup-cli/internal/buildinfo"
 	"github.com/sumup/sumup-cli/internal/display"
 )
 
@@ -32,7 +29,7 @@ func run(ctx context.Context, cmd *cli.Command, operation apicommands.Operation,
 	if err != nil {
 		return err
 	}
-	req, err := buildRequest(ctx, cmd, operation, fields, appCtx.BaseURL)
+	req, err := buildRequest(ctx, cmd, operation, fields, appCtx)
 	if err != nil {
 		return err
 	}
@@ -47,29 +44,15 @@ func run(ctx context.Context, cmd *cli.Command, operation apicommands.Operation,
 		}
 		return display.PrintJSON(appCtx.Output, preview)
 	}
-	key := appCtx.APIKey()
-	if key == "" {
-		return errors.New("set SUMUP_API_KEY or configure an auth profile before calling the API")
-	}
 	if requiresConfirmation(operation) && !cmd.Bool("force") {
 		if err := confirm(cmd, req); err != nil {
 			return err
 		}
 	}
 
-	req.Header.Set("Authorization", "Bearer "+key)
-	req.Header.Set("User-Agent", "sumup-cli/"+buildinfo.Short())
-	client := *http.DefaultClient
-	client.Timeout = 45 * time.Second
-	client.CheckRedirect = func(*http.Request, []*http.Request) error {
-		return http.ErrUseLastResponse
-	}
-	resp, err := client.Do(req)
+	resp, err := appCtx.Send(req)
 	if err != nil {
-		if urlErr, ok := errors.AsType[*url.Error](err); ok {
-			err = urlErr.Err
-		}
-		return fmt.Errorf("send API request: %w", err)
+		return err
 	}
 	defer func() {
 		_ = resp.Body.Close() // Response reads and writes report their own errors.
@@ -77,9 +60,6 @@ func run(ctx context.Context, cmd *cli.Command, operation apicommands.Operation,
 
 	if resp.StatusCode == http.StatusNotModified || resp.StatusCode == http.StatusNoContent {
 		return nil
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return responseError(resp)
 	}
 	mediaType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	if operation.TextResponse && mediaType == "text/plain" {
@@ -99,40 +79,7 @@ func run(ctx context.Context, cmd *cli.Command, operation apicommands.Operation,
 	return display.PrintJSON(appCtx.Output, json.RawMessage(data))
 }
 
-func responseError(resp *http.Response) error {
-	status := fmt.Sprintf("SumUp API returned HTTP %d %s", resp.StatusCode, http.StatusText(resp.StatusCode))
-	// Use documented summary fields. Free-form details can echo request data.
-	var problem struct {
-		Title string `json:"title"`
-		Code  string `json:"error_code"`
-		Param string `json:"param"`
-	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<10)).Decode(&problem); err != nil {
-		return errors.New(status)
-	}
-	var summaries []string
-	for _, value := range []string{problem.Title, problem.Code, problem.Param} {
-		clean := strings.TrimSpace(strings.Map(func(r rune) rune {
-			if !unicode.IsPrint(r) {
-				return ' '
-			}
-			return r
-		}, value))
-		if clean != "" {
-			summaries = append(summaries, clean)
-		}
-	}
-	if len(summaries) > 0 {
-		return fmt.Errorf("%s: %s", status, strings.Join(summaries, ", "))
-	}
-	return errors.New(status)
-}
-
-func buildRequest(ctx context.Context, cmd *cli.Command, operation apicommands.Operation, fields []apicommands.Parameter, base string) (*http.Request, error) {
-	target, err := url.Parse(base)
-	if err != nil || target.Host == "" || (target.Scheme != "https" && target.Scheme != "http") || target.User != nil || target.RawQuery != "" || target.ForceQuery || target.Fragment != "" {
-		return nil, errors.New("--base-url must be an HTTP(S) URL without credentials, query, or fragment")
-	}
+func buildRequest(ctx context.Context, cmd *cli.Command, operation apicommands.Operation, fields []apicommands.Parameter, appCtx *app.Context) (*http.Request, error) {
 	var replacements []string
 	pathNames := PathInputs(operation)
 	argCount := len(pathNames)
@@ -146,10 +93,11 @@ func buildRequest(ctx context.Context, cmd *cli.Command, operation apicommands.O
 	for _, name := range pathNames {
 		var value string
 		if name == "merchant_code" {
-			value, err = app.GetMerchantCode(cmd, "merchant-code")
+			code, err := app.GetMerchantCode(cmd, "merchant-code")
 			if err != nil {
 				return nil, err
 			}
+			value = code
 		} else {
 			value = cmd.Args().Get(argIndex)
 			argIndex++
@@ -160,10 +108,10 @@ func buildRequest(ctx context.Context, cmd *cli.Command, operation apicommands.O
 		placeholder := "{" + name + "}"
 		replacements = append(replacements, placeholder, url.PathEscape(value))
 	}
-	target.RawPath = strings.TrimRight(target.EscapedPath(), "/") + strings.NewReplacer(replacements...).Replace(operation.Path)
-	target.Path, err = url.PathUnescape(target.RawPath)
+	path := strings.NewReplacer(replacements...).Replace(operation.Path)
+	target, err := appCtx.RequestURL(path)
 	if err != nil {
-		return nil, fmt.Errorf("encode API path: %w", err)
+		return nil, err
 	}
 
 	header := http.Header{"Accept": {"application/json, application/problem+json"}}

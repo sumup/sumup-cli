@@ -72,13 +72,7 @@ func Generate(cliVersion, specPath string) (*Catalog, error) {
 		return nil, errors.New("cli version is required")
 	}
 
-	var spec *openAPIDocument
-	var err error
-	if specPath == "" {
-		spec, err = loadPinnedSpec()
-	} else {
-		spec, err = parseSpecFile(specPath)
-	}
+	spec, err := parseSpecFile(specPath)
 	if err != nil {
 		return nil, err
 	}

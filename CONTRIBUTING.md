@@ -29,21 +29,22 @@ Formatting and linting require `golangci-lint`. Use the version set by
 ## API command coverage
 
 The CLI builds its API command tree from the generated operation catalog.
-The generator reads the OpenAPI document distributed with the `sumup-go`
-version in `go.mod`. Tags and method names determine command paths, with
-a short mapping for existing command names. HTTP requests use the method,
-path, parameters, and body from the catalog. The SDK still powers the
-interactive merchant picker and `context get --verify`.
+Tags and method names determine command paths, with a short mapping for
+existing names. API commands and merchant selection share an HTTP client.
 
-After updating `sumup-go`, regenerate the catalog:
+The operation and sample generators both use the checked-in
+[OpenAPI snapshot](internal/openapi/openapi31.json). To update it, copy
+`openapi31.json` from a specific commit of
+[sumup/sumup-openapi](https://github.com/sumup/sumup-openapi), set
+`Revision` in [spec.go](internal/openapi/spec.go) to that commit, and run
 
 ```bash
 make generate
 ```
 
-Make contract changes in the source OpenAPI or generator, then regenerate
-`internal/apicommands/catalog.gen.go`. CI checks that the catalog is up to
-date and every supported operation is reachable through one command.
+Commit the snapshot and regenerated catalog together. CI checks that the
+catalog is up to date and every supported operation is reachable through
+one command.
 
 ## Developer portal code samples
 
@@ -60,7 +61,7 @@ default sample.
 Named samples use an ID such as `CreateCheckout.HostedCheckout`. The
 `operationId` field holds the operation ID, and `example` holds the example name.
 
-The generator uses the pinned SDK's OpenAPI document by default. To preview
+The generator uses the pinned public OpenAPI snapshot by default. To preview
 examples from another compatible document, pass `--spec`:
 
 ```bash

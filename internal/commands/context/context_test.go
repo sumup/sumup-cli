@@ -10,8 +10,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	sumup "github.com/sumup/sumup-go"
-	sumupclient "github.com/sumup/sumup-go/client"
 	"github.com/urfave/cli/v3"
 
 	"github.com/sumup/sumup-cli/internal/app"
@@ -102,10 +100,9 @@ func newContextCommand(t *testing.T, transport roundTripFunc) (*cli.Command, *by
 			return nil, nil
 		}
 	}
-	appCtx.Client = sumup.NewClient(
-		sumupclient.WithClient(&http.Client{Transport: transport}),
-		sumupclient.WithBaseURL("https://api.test"),
-	)
+	previous := http.DefaultClient
+	http.DefaultClient = &http.Client{Transport: transport}
+	t.Cleanup(func() { http.DefaultClient = previous })
 	cmd := contextcmd.NewCommand()
 	cmd.Metadata = map[string]any{app.ContextKey: appCtx}
 	return cmd, &output

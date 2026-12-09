@@ -17,7 +17,7 @@ func main() {
 	var specPath string
 	flag.StringVar(&outputPath, "out", "", "output JSON path; defaults to stdout")
 	flag.StringVar(&cliVersion, "cli-version", "", "SumUp CLI version represented by the samples")
-	flag.StringVar(&specPath, "spec", "", "OpenAPI spec path; defaults to the pinned SDK spec")
+	flag.StringVar(&specPath, "spec", "", "OpenAPI spec path; defaults to the pinned public OpenAPI snapshot")
 	flag.Parse()
 
 	if err := run(outputPath, cliVersion, specPath, os.Stdout); err != nil {

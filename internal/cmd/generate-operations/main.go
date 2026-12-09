@@ -12,24 +12,15 @@ import (
 	"maps"
 	"net/http"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
-)
 
-const sdkModule = "github.com/sumup/sumup-go"
+	"github.com/sumup/sumup-cli/internal/openapi"
+)
 
 var unsupportedOperationIDs = map[string]struct{}{
 	// Processing raw payment instruments is deliberately not exposed by the CLI.
 	"ProcessCheckout": {},
-}
-
-type moduleInfo struct {
-	Path    string
-	Version string
-	Dir     string
-	Replace *moduleInfo
 }
 
 type openAPIDocument struct {
@@ -107,8 +98,8 @@ type openAPISchema struct {
 
 type operation struct {
 	ID           string
-	Client       string
-	SDKMethod    string
+	Resource     string
+	MethodName   string
 	HTTPMethod   string
 	Path         string
 	Summary      string
@@ -145,50 +136,31 @@ type requestBody struct {
 func main() {
 	var outputPath string
 	var specPath string
-	var sdkVersion string
 	flag.StringVar(&outputPath, "out", "catalog.gen.go", "generated Go output path")
-	flag.StringVar(&specPath, "spec", "", "OpenAPI document path; defaults to the pinned SDK module")
-	flag.StringVar(&sdkVersion, "sdk-version", "", "SDK version; defaults to the pinned module version")
+	flag.StringVar(&specPath, "spec", "", "OpenAPI document path; defaults to the pinned public snapshot")
 	flag.Parse()
 
-	if err := run(outputPath, specPath, sdkVersion); err != nil {
+	if err := run(outputPath, specPath); err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "generate operations: %v\n", err)
 		os.Exit(1)
 	}
 }
 
-func run(outputPath, specPath, sdkVersion string) error {
-	if specPath == "" || sdkVersion == "" {
-		module, err := resolveModule()
-		if err != nil {
-			return err
-		}
-		if sdkVersion == "" {
-			sdkVersion = module.Version
-		}
-		if specPath == "" {
-			moduleDir := module.Dir
-			if module.Replace != nil {
-				moduleDir = module.Replace.Dir
-			}
-			if moduleDir == "" {
-				return errors.New("pinned SDK module has no resolved directory")
-			}
-			specPath = filepath.Join(moduleDir, "openapi.json")
-		}
-	}
-
-	spec, err := os.ReadFile(specPath)
+func run(outputPath, specPath string) error {
+	spec, err := openapi.Read(specPath)
 	if err != nil {
-		return fmt.Errorf("read OpenAPI document: %w", err)
+		return err
 	}
-
+	source := "local OpenAPI file"
+	if specPath == "" {
+		source = "sumup/sumup-openapi@" + openapi.Revision
+	}
 	document, operations, err := parseOperations(spec)
 	if err != nil {
 		return err
 	}
 
-	generated, err := renderCatalog(document, sdkVersion, spec, operations)
+	generated, err := renderCatalog(document, source, spec, operations)
 	if err != nil {
 		return err
 	}
@@ -197,37 +169,6 @@ func run(outputPath, specPath, sdkVersion string) error {
 	}
 
 	return nil
-}
-
-func resolveModule() (*moduleInfo, error) {
-	// go list only includes Dir when the module has already been downloaded.
-	download := exec.Command("go", "mod", "download", sdkModule)
-	if output, err := download.CombinedOutput(); err != nil {
-		return nil, fmt.Errorf("download pinned SDK module: %w: %s", err, strings.TrimSpace(string(output)))
-	}
-
-	command := exec.Command("go", "list", "-m", "-json", sdkModule)
-	output, err := command.Output()
-	if err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
-			return nil, fmt.Errorf("resolve pinned SDK module: %s", strings.TrimSpace(string(exitErr.Stderr)))
-		}
-		return nil, fmt.Errorf("resolve pinned SDK module: %w", err)
-	}
-
-	var module moduleInfo
-	if err := json.Unmarshal(output, &module); err != nil {
-		return nil, fmt.Errorf("decode pinned SDK module: %w", err)
-	}
-	if module.Path != sdkModule {
-		return nil, fmt.Errorf("resolved unexpected SDK module %q", module.Path)
-	}
-	if module.Version == "" {
-		return nil, errors.New("pinned SDK module has no version")
-	}
-
-	return &module, nil
 }
 
 func parseOperations(spec []byte) (*openAPIDocument, []operation, error) {
@@ -273,10 +214,10 @@ func parseOperations(spec []byte) (*openAPIDocument, []operation, error) {
 	}
 
 	slices.SortFunc(operations, func(a, b operation) int {
-		if result := strings.Compare(a.Client, b.Client); result != 0 {
+		if result := strings.Compare(a.Resource, b.Resource); result != 0 {
 			return result
 		}
-		if result := strings.Compare(a.SDKMethod, b.SDKMethod); result != 0 {
+		if result := strings.Compare(a.MethodName, b.MethodName); result != 0 {
 			return result
 		}
 		return strings.Compare(a.ID, b.ID)
@@ -299,8 +240,8 @@ func (document *openAPIDocument) parseOperation(path, httpMethod string, pathPar
 
 	result := operation{
 		ID:          source.OperationID,
-		Client:      source.Tags[0],
-		SDKMethod:   upperCamel(methodName),
+		Resource:    source.Tags[0],
+		MethodName:  upperCamel(methodName),
 		HTTPMethod:  httpMethod,
 		Path:        path,
 		Summary:     strings.TrimSpace(source.Summary),
@@ -368,15 +309,13 @@ func upperCamel(value string) string {
 	return result.String()
 }
 
-func renderCatalog(document *openAPIDocument, sdkVersion string, spec []byte, operations []operation) ([]byte, error) {
+func renderCatalog(document *openAPIDocument, source string, spec []byte, operations []operation) ([]byte, error) {
 	hash := sha256.Sum256(spec)
 	var output bytes.Buffer
-	fmt.Fprintf(&output, "// Code generated by generate-operations from %s %s. DO NOT EDIT.\n", sdkModule, sdkVersion)
+	fmt.Fprintf(&output, "// Code generated by generate-operations from %s. DO NOT EDIT.\n", source)
 	fmt.Fprintf(&output, "// OpenAPI SHA-256: %s\n\n", hex.EncodeToString(hash[:]))
 	output.WriteString("package apicommands\n\n")
 	output.WriteString("const (\n")
-	fmt.Fprintf(&output, "\tCatalogSDKModule = %q\n", sdkModule)
-	fmt.Fprintf(&output, "\tCatalogSDKVersion = %q\n", sdkVersion)
 	fmt.Fprintf(&output, "\tCatalogOpenAPIVersion = %q\n", document.Info.Version)
 	fmt.Fprintf(&output, "\tCatalogSpecSHA256 = %q\n", hex.EncodeToString(hash[:]))
 	output.WriteString(")\n\n")
@@ -384,8 +323,8 @@ func renderCatalog(document *openAPIDocument, sdkVersion string, spec []byte, op
 	for _, operation := range operations {
 		output.WriteString("\t{\n")
 		fmt.Fprintf(&output, "\t\tID: %q,\n", operation.ID)
-		fmt.Fprintf(&output, "\t\tClient: %q,\n", operation.Client)
-		fmt.Fprintf(&output, "\t\tSDKMethod: %q,\n", operation.SDKMethod)
+		fmt.Fprintf(&output, "\t\tResource: %q,\n", operation.Resource)
+		fmt.Fprintf(&output, "\t\tMethodName: %q,\n", operation.MethodName)
 		fmt.Fprintf(&output, "\t\tHTTPMethod: %q,\n", operation.HTTPMethod)
 		fmt.Fprintf(&output, "\t\tPath: %q,\n", operation.Path)
 		fmt.Fprintf(&output, "\t\tSummary: %q,\n", operation.Summary)

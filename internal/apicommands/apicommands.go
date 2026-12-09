@@ -1,5 +1,4 @@
-// Package apicommands connects CLI commands to the OpenAPI operations exposed
-// by the pinned SumUp Go SDK.
+// Package apicommands connects CLI commands to the pinned public OpenAPI operations.
 package apicommands
 
 import (
@@ -36,11 +35,11 @@ type RequestBody struct {
 	Fields      []Parameter     `json:"-"`
 }
 
-// Operation describes one SDK method generated from an OpenAPI operation.
+// Operation describes one OpenAPI operation.
 type Operation struct {
 	ID           string
-	Client       string
-	SDKMethod    string
+	Resource     string
+	MethodName   string
 	HTTPMethod   string
 	Path         string
 	Summary      string

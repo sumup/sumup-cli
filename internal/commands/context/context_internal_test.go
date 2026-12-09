@@ -1,6 +1,11 @@
 package context
 
 import (
+	"io"
+	"net/http"
+	"net/http/httptest"
+
+	"github.com/sumup/sumup-cli/internal/app"
 	"testing"
 
 	"charm.land/bubbles/v2/textinput"
@@ -8,7 +13,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	sumup "github.com/sumup/sumup-go"
 )
 
 func TestModelUpdate(t *testing.T) {
@@ -23,7 +27,7 @@ func TestModelUpdate(t *testing.T) {
 	})
 
 	t.Run("ignores stale search results", func(t *testing.T) {
-		currentItems := []sumup.Membership{{Resource: sumup.MembershipResource{ID: "current"}}}
+		currentItems := []membership{{Resource: membershipResource{ID: "current"}}}
 		m := model{
 			currentLevel:   navigationLevel{memberships: currentItems},
 			displayed:      currentItems,
@@ -33,7 +37,7 @@ func TestModelUpdate(t *testing.T) {
 
 		updated, cmd := m.Update(searchResultMsg{
 			requestID:   1,
-			memberships: []sumup.Membership{{Resource: sumup.MembershipResource{ID: "stale"}}},
+			memberships: []membership{{Resource: membershipResource{ID: "stale"}}},
 		})
 
 		assert.Nil(t, cmd)
@@ -55,7 +59,7 @@ func TestModelUpdate(t *testing.T) {
 
 		updated, cmd := m.Update(searchResultMsg{
 			requestID:   3,
-			memberships: []sumup.Membership{{Resource: sumup.MembershipResource{ID: "fresh"}}},
+			memberships: []membership{{Resource: membershipResource{ID: "fresh"}}},
 		})
 
 		assert.Nil(t, cmd)
@@ -66,4 +70,30 @@ func TestModelUpdate(t *testing.T) {
 		require.Len(t, got.displayed, 1)
 		assert.Equal(t, "fresh", got.displayed[0].Resource.ID)
 	})
+}
+
+func TestSearchMemberships(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "Bearer test-key", r.Header.Get("Authorization"))
+		assert.Equal(t, http.MethodGet, r.Method)
+		assert.Equal(t, "/prefix/v0.1/memberships", r.URL.Path)
+		assert.Equal(t, "accepted", r.URL.Query().Get("status"))
+		assert.Equal(t, "Coffee & Tea", r.URL.Query().Get("resource.name"))
+		assert.Equal(t, "org_123", r.URL.Query().Get("resource.parent.id"))
+		assert.Equal(t, "organization", r.URL.Query().Get("resource.parent.type"))
+		_, err := io.WriteString(w, `{"items":[{"resource":{"id":"M123","name":"Coffee & Tea","type":"merchant","attributes":{"merchant_code":"M123"}}}]}`)
+		assert.NoError(t, err)
+	}))
+	t.Cleanup(server.Close)
+
+	picker := model{
+		ctx:    t.Context(),
+		client: app.NewContext("test-key", server.URL+"/prefix", false, io.Discard, io.Discard),
+	}
+	result := picker.searchMemberships(1, "Coffee & Tea", "org_123", "organization")().(searchResultMsg)
+	require.NoError(t, result.err)
+	require.Len(t, result.memberships, 1)
+	assert.Equal(t, "M123", result.memberships[0].Resource.ID)
+	assert.Equal(t, "M123", result.memberships[0].Resource.Attributes["merchant_code"])
 }
