@@ -95,7 +95,7 @@ func isolateContextConfig(t *testing.T) {
 func newContextCommand(t *testing.T, transport roundTripFunc) (*cli.Command, *bytes.Buffer) {
 	t.Helper()
 	var output bytes.Buffer
-	appCtx := app.NewContext("test-key", "https://api.test", true, false, &output, io.Discard)
+	appCtx := app.NewContext("test-key", "https://api.test", true, &output, io.Discard)
 	if transport == nil {
 		transport = func(*http.Request) (*http.Response, error) {
 			t.Fatal("unexpected API request")

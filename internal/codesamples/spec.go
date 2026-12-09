@@ -1,6 +1,7 @@
 package codesamples
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -35,6 +36,7 @@ type pathItem struct {
 }
 
 type operation struct {
+	ID          string       `json:"operationId"`
 	Parameters  []parameter  `json:"parameters"`
 	RequestBody *requestBody `json:"requestBody"`
 }
@@ -59,7 +61,6 @@ type parameter struct {
 	Ref      string                   `json:"$ref"`
 	Name     string                   `json:"name"`
 	Location string                   `json:"in"`
-	Required bool                     `json:"required"`
 	Example  json.RawMessage          `json:"example"`
 	Examples map[string]*namedExample `json:"examples"`
 	Schema   *specSchema              `json:"schema"`
@@ -74,6 +75,7 @@ type specSchema struct {
 	Default    json.RawMessage        `json:"default"`
 	Enum       []json.RawMessage      `json:"enum"`
 	Properties map[string]*specSchema `json:"properties"`
+	Required   []string               `json:"required"`
 	Items      *specSchema            `json:"items"`
 	AllOf      []*specSchema          `json:"allOf"`
 	OneOf      []*specSchema          `json:"oneOf"`
@@ -91,9 +93,8 @@ type operationExample struct {
 	name         string
 	summary      string
 	description  string
-	body         map[string]any
+	body         any
 	bodyProvided bool
-	bodySchema   *specSchema
 	parameters   []*parameter
 }
 
@@ -159,11 +160,10 @@ func (document *openAPIDocument) examplesFor(httpMethod, apiPath string) []opera
 		return []operationExample{example}
 	}
 
-	mediaType, ok := jsonMediaType(source.RequestBody.Content)
-	if !ok || mediaType == nil {
+	mediaType := source.RequestBody.Content["application/json"]
+	if mediaType == nil {
 		return []operationExample{example}
 	}
-	example.bodySchema = mediaType.Schema
 
 	if len(mediaType.Examples) > 0 {
 		examples := make([]operationExample, 0, len(mediaType.Examples))
@@ -180,7 +180,7 @@ func (document *openAPIDocument) examplesFor(httpMethod, apiPath string) []opera
 			variant.name = name
 			variant.summary = strings.TrimSpace(named.Summary)
 			variant.description = strings.TrimSpace(named.Description)
-			variant.body, variant.bodyProvided = objectValue(value)
+			variant.body, variant.bodyProvided = value, true
 			examples = append(examples, variant)
 		}
 		if len(examples) > 0 {
@@ -189,16 +189,24 @@ func (document *openAPIDocument) examplesFor(httpMethod, apiPath string) []opera
 	}
 
 	if value, provided := decodeRaw(mediaType.Example); provided {
-		example.body, example.bodyProvided = objectValue(value)
+		example.body, example.bodyProvided = value, true
 		return []operationExample{example}
 	}
 	if value, provided := document.schemaExample(mediaType.Schema, nil); provided {
-		example.body, example.bodyProvided = objectValue(value)
-		if example.bodyProvided {
-			return []operationExample{example}
+		// The pinned spec wraps these two alternatives in a single labeled example.
+		if source.ID == "UpdateMerchantMember" {
+			if alternatives, ok := value.(map[string]any); ok {
+				if body, ok := alternatives["Update member's role"]; ok {
+					value = body
+				}
+			}
 		}
+		example.body, example.bodyProvided = value, true
+		return []operationExample{example}
 	}
-	example.body = document.objectFromSchema(mediaType.Schema, nil)
+	if body := document.objectFromSchema(mediaType.Schema, nil); body != nil {
+		example.body = body
+	}
 	return []operationExample{example}
 }
 
@@ -227,16 +235,6 @@ func operationParameters(source *operation) []parameter {
 		return nil
 	}
 	return source.Parameters
-}
-
-func jsonMediaType(content map[string]*mediaType) (*mediaType, bool) {
-	if content == nil {
-		return nil, false
-	}
-	if mediaType, ok := content["application/json"]; ok {
-		return mediaType, true
-	}
-	return nil, false
 }
 
 func (document *openAPIDocument) resolveParameters(parameters []parameter) []*parameter {
@@ -300,11 +298,16 @@ func (document *openAPIDocument) resolveSchema(schema *specSchema, seen map[stri
 	return document.resolveSchema(target, seen)
 }
 
-func (document *openAPIDocument) schemaExample(schema *specSchema, seen map[string]struct{}) (any, bool) {
-	schema = document.resolveSchema(schema, seen)
-	if schema == nil {
+func (document *openAPIDocument) schemaExample(schema *specSchema, seen map[*specSchema]bool) (any, bool) {
+	schema = document.resolveSchema(schema, nil)
+	if schema == nil || seen[schema] {
 		return nil, false
 	}
+	if seen == nil {
+		seen = make(map[*specSchema]bool)
+	}
+	seen[schema] = true
+	defer delete(seen, schema)
 	if value, ok := decodeRaw(schema.Example); ok {
 		return value, true
 	}
@@ -400,25 +403,34 @@ func (schema *specSchema) types() []string {
 	}
 }
 
-func (document *openAPIDocument) objectFromSchema(schema *specSchema, seen map[string]struct{}) map[string]any {
-	schema = document.resolveSchema(schema, seen)
-	if schema == nil {
+func (document *openAPIDocument) objectFromSchema(schema *specSchema, seen map[*specSchema]bool) map[string]any {
+	schema = document.resolveSchema(schema, nil)
+	if schema == nil || seen[schema] {
 		return nil
 	}
-	if value, ok := document.schemaExample(schema, seen); ok {
-		if object, ok := objectValue(value); ok {
-			return object
-		}
+	if seen == nil {
+		seen = make(map[*specSchema]bool)
 	}
+	seen[schema] = true
+	defer delete(seen, schema)
 
+	if value, ok := document.schemaExample(schema, nil); ok {
+		object, _ := value.(map[string]any)
+		return object
+	}
 	result := make(map[string]any)
-	for name, property := range document.directProperties(schema, seen) {
-		if value, ok := document.schemaExample(property, seen); ok {
+	for _, candidate := range schema.AllOf {
+		maps.Copy(result, document.objectFromSchema(candidate, seen))
+	}
+	for name, property := range schema.Properties {
+		if value, ok := document.schemaExample(property, nil); ok {
 			result[name] = value
-			continue
-		}
-		if nested := document.objectFromSchema(property, seen); len(nested) > 0 {
+		} else if nested := document.objectFromSchema(property, seen); nested != nil {
 			result[name] = nested
+		} else if slices.Contains(schema.Required, name) {
+			if value := document.schemaFallback(property); value != nil {
+				result[name] = value
+			}
 		}
 	}
 	if len(result) == 0 {
@@ -427,91 +439,17 @@ func (document *openAPIDocument) objectFromSchema(schema *specSchema, seen map[s
 	return result
 }
 
-func (document *openAPIDocument) directProperties(schema *specSchema, seen map[string]struct{}) map[string]*specSchema {
-	schema = document.resolveSchema(schema, seen)
-	if schema == nil {
-		return nil
-	}
-	result := make(map[string]*specSchema)
-	for _, candidate := range slices.Concat([]*specSchema{schema}, schema.AllOf, schema.OneOf, schema.AnyOf) {
-		resolved := document.resolveSchema(candidate, seen)
-		if resolved == nil {
-			continue
-		}
-		for name, property := range resolved.Properties {
-			result[name] = property
+func (example operationExample) parameter(name, location string) *parameter {
+	for i := len(example.parameters) - 1; i >= 0; i-- {
+		parameter := example.parameters[i]
+		if parameter.Name == name && parameter.Location == location {
+			return parameter
 		}
 	}
-	return result
+	return nil
 }
 
-func (document *openAPIDocument) propertySchema(schema *specSchema, flag string) *specSchema {
-	properties := document.properties(schema, nil)
-	if len(properties) == 0 {
-		return nil
-	}
-	paths := make([][]string, 0, len(properties))
-	for path := range properties {
-		paths = append(paths, strings.Split(path, "."))
-	}
-	matched, ok := bestPath(flag, paths)
-	if !ok {
-		return nil
-	}
-	return properties[strings.Join(matched, ".")]
-}
-
-func (document *openAPIDocument) properties(schema *specSchema, seen map[string]struct{}) map[string]*specSchema {
-	schema = document.resolveSchema(schema, seen)
-	if schema == nil {
-		return nil
-	}
-	if seen == nil {
-		seen = make(map[string]struct{})
-	}
-	result := make(map[string]*specSchema)
-	for _, candidate := range slices.Concat([]*specSchema{schema}, schema.AllOf, schema.OneOf, schema.AnyOf) {
-		resolved := document.resolveSchema(candidate, seen)
-		if resolved == nil {
-			continue
-		}
-		for name, property := range resolved.Properties {
-			result[name] = property
-			for nestedName, nested := range document.properties(property, seen) {
-				result[name+"."+nestedName] = nested
-			}
-		}
-	}
-	return result
-}
-
-func (example operationExample) parameter(name string) *parameter {
-	want := normalizeName(name)
-	var best *parameter
-	bestScore := 0
-	for _, parameter := range example.parameters {
-		got := normalizeName(parameter.Name)
-		score := 0
-		switch {
-		case got == want:
-			score = 400
-		case got == want+"s", want == got+"s":
-			score = 300
-		case strings.HasSuffix(want, "_"+got):
-			score = 200 - len(got)
-		case strings.HasSuffix(got, "_"+want):
-			score = 100 - len(got)
-		}
-		if score > bestScore {
-			bestScore = score
-			best = parameter
-		}
-	}
-	return best
-}
-
-func (example operationExample) parameterExample(document *openAPIDocument, name string) (any, bool) {
-	parameter := example.parameter(name)
+func (document *openAPIDocument) parameterExample(parameter *parameter) (any, bool) {
 	if parameter == nil {
 		return nil, false
 	}
@@ -519,12 +457,7 @@ func (example operationExample) parameterExample(document *openAPIDocument, name
 		return value, true
 	}
 	if parameter.Examples != nil {
-		names := make([]string, 0, len(parameter.Examples))
-		for exampleName := range parameter.Examples {
-			names = append(names, exampleName)
-		}
-		slices.Sort(names)
-		for _, exampleName := range names {
+		for _, exampleName := range slices.Sorted(maps.Keys(parameter.Examples)) {
 			named := parameter.Examples[exampleName]
 			if named == nil {
 				continue
@@ -542,18 +475,12 @@ func decodeRaw(raw json.RawMessage) (any, bool) {
 		return nil, false
 	}
 	var value any
-	if err := json.Unmarshal(raw, &value); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(&value); err != nil {
 		return nil, false
 	}
 	return value, true
-}
-
-func objectValue(value any) (map[string]any, bool) {
-	object, ok := value.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-	return object, true
 }
 
 func componentName(ref string) string {
@@ -562,9 +489,4 @@ func componentName(ref string) string {
 		return ""
 	}
 	return parts[len(parts)-1]
-}
-
-func normalizeName(name string) string {
-	name = strings.TrimSuffix(name, "[]")
-	return strings.ReplaceAll(name, "-", "_")
 }

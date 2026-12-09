@@ -105,113 +105,62 @@ the saved merchant. Use
 `sumup --json context get` to check the selection in scripts. The JSON
 `sandbox` field is `null` until verified or if the API omits sandbox status.
 
-## Create a Checkout
+## Send API Requests
 
-Replace `M123` with your merchant code. Use a unique reference for each checkout.
-
-```bash
-sumup checkouts create \
-  --reference order-123 \
-  --amount 19.99 \
-  --currency EUR \
-  --merchant-code M123 \
-  --description "Ticket purchase"
-```
-
-## Manage readers
-
-List readers for a merchant:
+Use positional arguments for resource IDs and flags for query parameters
+and simple request body fields. Repeat a flag to send several values for
+an array field. Use `--help` or `sumup schema` to see the available flags.
 
 ```bash
-sumup readers list --merchant-code M123
+sumup checkouts create --merchant-code M123 --checkout-reference order-123 --amount 19.99 --currency EUR
+sumup readers add --merchant-code M123 --pairing-code ABCDEF --name "Front counter"
+sumup readers checkout reader_42 --merchant-code M123 --body @reader-checkout.json
+sumup tokens create --merchant-code M123 --actions checkout
 ```
 
-Pair a new reader with a pairing code:
+Use a unique checkout reference for each payment. For a SumUp Go reader, use
+`readers go-checkout` with a unique `client_transaction_id` for each payment.
+Reuse that ID when retrying the same payment. Find the request shape with
+`sumup schema readers go-checkout`.
+
+Use `--body` for a complete JSON payload, including nested fields. It accepts
+inline JSON, `@path/to/request.json`, or `@-` (stdin). Use a file or stdin for
+sensitive values, such as a reader menu-lock PIN or an affiliate key.
+Choose either `--body` or individual body flags. When you supply the complete
+body, include its `merchant_code` explicitly where required.
+
+## Preview and Confirm Changes
+
+Add `--dry-run` to validate the CLI inputs and show the request method and URL
+without sending it. The preview redacts request bodies, payment instrument
+tokens, and email filters. The API validates the request body against its schema
+when you send it.
 
 ```bash
-sumup readers add \
-  --merchant-code M123 \
-  --pairing-code ABCDEF \
-  --name "Front counter"
+sumup transactions refund transaction_id --merchant-code M123 --dry-run
 ```
 
-Start a EUR 14.99 payment on a reader with three tip options.
-Replace `reader_42` with your reader ID:
+Deletes, refunds, and reader checkout terminations prompt for confirmation in
+an interactive terminal. Pass `--force` when you intend to run one of these
+commands in a script.
+
+## Use Output in Scripts
+
+API commands write JSON to stdout by default. Plain-text API responses such as
+payout CSV are written as received. Responses without a body leave stdout
+empty. Diagnostics go to stderr, and failures exit with a nonzero status.
 
 ```bash
-sumup readers checkout \
-  --merchant-code M123 \
-  --amount 14.99 \
-  --currency EUR \
-  --tip-rate 0.10 \
-  --tip-rate 0.15 \
-  --tip-rate 0.20 \
-  --description "In-person order #123" \
-  reader_42
+sumup readers list --merchant-code M123 | jq .
+sumup --json version
 ```
 
-For Pix payments on Brazilian merchants, add `--payment-type pix`.
-
-To link a payment to your affiliate app, pass both `--affiliate-app-id` and `--affiliate-key`.
-Use `--affiliate-foreign-transaction-id` to add your own transaction reference.
-
-Start a payment on a SumUp Go reader. Set `--client-transaction-id` to a unique ID
-for each new payment. Reuse the same ID when retrying that payment to avoid duplicates:
-
-```bash
-sumup readers go-checkout \
-  --merchant-code M123 \
-  --amount 14.99 \
-  --currency EUR \
-  --client-transaction-id 19e12390-72cf-4f9f-80b5-b0c8a67fa43f \
-  reader_42
-```
-
-Check the last known status of a paired reader:
-
-```bash
-sumup readers status \
-  --merchant-code M123 \
-  reader_42
-```
-
-View or change the menu lock settings on a Solo reader. The reader must be online
-to change its settings. If it is offline, you can view its last saved settings when available.
-
-```bash
-sumup readers settings get --merchant-code M123 reader_42
-sumup readers settings update --merchant-code M123 --menu-lock-enabled=false reader_42
-```
-
-Set `SUMUP_READER_MENU_LOCK_PASSCODE` to a four-digit PIN to send it with the update.
-If the reader has no PIN, include one when you enable menu lock.
-
-## Create a Merchant Token
-
-Create a short-lived merchant token for a SumUp SDK. This command requires
-`--json` and returns the access token and its remaining lifetime:
-
-```bash
-sumup --json tokens create --merchant-code M123 --action checkout
-```
-
-## Use JSON Output
-
-Use `--json` before the command to get results as JSON for scripts.
-
-A successful command with a result writes exactly one JSON value to stdout.
-Progress, status messages, and errors go to stderr. A failed command exits with
-a nonzero status.
-
-`context set` and `context unset` leave stdout empty in JSON mode. Provide
-`--merchant-code` when running `context set` with `--json`. The internal
-`manpages` command writes files and reports their location on stderr in JSON
-mode. Help, shell completion, and the `--version` flag keep their usual
-output. Use `sumup --json version` for JSON build information.
-
-```bash
-sumup --json readers list --merchant-code M123
-```
+Use `--json` for structured output from local commands such as `context get`
+and `version`. Existing API command paths still work. For scripts written
+against older versions, check the flags shown by `--help` and use `--body`
+for fields without flags. Read fields from the API response.
+For example, a refund with an empty API response exits successfully with
+empty stdout.
 
 ## Shell Completion
 
@@ -230,13 +179,6 @@ sumup completion fish > ~/.config/fish/completions/sumup.fish
 
 Release archives also include completion scripts for bash, zsh, and fish,
 plus a man page at `man/man1/sumup.1.gz`.
-
-## Terminal Output
-
-Tables use the width of the output terminal when available. Redirected output
-uses plain text, with status prefixes such as `Warning:` and `Error:`.
-Set `NO_COLOR=1` to disable styling in tables, details, and status messages.
-Terminal status symbols still appear.
 
 ## Contributing
 

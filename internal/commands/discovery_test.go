@@ -54,7 +54,7 @@ func TestShowSchema(t *testing.T) {
 		assert.Equal(t, "sumup transactions refund", schema.Command)
 		assert.Equal(t, "<transaction-id>", schema.Arguments)
 		assert.True(t, slices.ContainsFunc(schema.Flags, func(flag flagInfo) bool {
-			return flag.Name == "amount" && flag.Type == "integer" && flag.Description != ""
+			return flag.Name == "body" && flag.Type == "string" && flag.Description != ""
 		}))
 		require.NotNil(t, schema.API)
 		assert.Equal(t, "RefundTransaction", schema.API.OperationID)

@@ -26,7 +26,7 @@ func NewCommandContext(cmd *cli.Command) (*Context, error) {
 		return nil, err
 	}
 	root := cmd.Root()
-	appCtx := NewContext(apiKey, cmd.String("base-url"), cmd.Bool("json"), cmd.Bool("exact-timestamps"), root.Writer, root.ErrWriter)
+	appCtx := NewContext(apiKey, cmd.String("base-url"), cmd.Bool("json"), root.Writer, root.ErrWriter)
 	appCtx.Auth = auth
 	return appCtx, nil
 }
