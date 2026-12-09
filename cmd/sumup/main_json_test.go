@@ -40,7 +40,7 @@ func TestJSONOutput(t *testing.T) {
 			name:      "required flag",
 			args:      []string{"checkouts", "create"},
 			exitCode:  1,
-			wantError: `Required flag "body" not set`,
+			wantError: "provide individual body flags or use --body",
 		},
 		{
 			name:      "unknown command",

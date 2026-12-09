@@ -107,15 +107,15 @@ the saved merchant. Use
 
 ## Send API Requests
 
-Use flags for query parameters, positional arguments for resource IDs, and
-`--body` for JSON request bodies. Repeat a flag to send several values for
-an array parameter.
+Use positional arguments for resource IDs and flags for query parameters
+and simple request body fields. Repeat a flag to send several values for
+an array field. Use `--help` or `sumup schema` to see the available flags.
 
 ```bash
-sumup checkouts create --body '{"merchant_code":"M123","checkout_reference":"order-123","amount":19.99,"currency":"EUR"}'
-sumup readers add --merchant-code M123 --body '{"pairing_code":"ABCDEF","name":"Front counter"}'
+sumup checkouts create --merchant-code M123 --checkout-reference order-123 --amount 19.99 --currency EUR
+sumup readers add --merchant-code M123 --pairing-code ABCDEF --name "Front counter"
 sumup readers checkout reader_42 --merchant-code M123 --body @reader-checkout.json
-sumup tokens create --merchant-code M123 --body '{"actions":["checkout"]}'
+sumup tokens create --merchant-code M123 --actions checkout
 ```
 
 Use a unique checkout reference for each payment. For a SumUp Go reader, use
@@ -123,10 +123,11 @@ Use a unique checkout reference for each payment. For a SumUp Go reader, use
 Reuse that ID when retrying the same payment. Find the request shape with
 `sumup schema readers go-checkout`.
 
-Use `@path/to/request.json` or `@-` (stdin) when the body contains sensitive
-values such as a reader menu-lock PIN or an affiliate key. A merchant in the
-URL can come from the selected profile or context. When a request has a
-`merchant_code` in its JSON body, include it in that body.
+Use `--body` for a complete JSON payload, including nested fields. It accepts
+inline JSON, `@path/to/request.json`, or `@-` (stdin). Use a file or stdin for
+sensitive values, such as a reader menu-lock PIN or an affiliate key.
+Choose either `--body` or individual body flags. When you supply the complete
+body, include its `merchant_code` explicitly where required.
 
 ## Preview and Confirm Changes
 
@@ -165,8 +166,8 @@ sumup --json version
 
 Use `--json` for structured output from local commands such as `context get`
 and `version`. Existing API command paths still work. For scripts written
-against older versions, move request body fields into `--body`, use the
-parameter flags shown by `--help`, and read fields from the API response.
+against older versions, check the flags shown by `--help` and use `--body`
+for fields without flags. Read fields from the API response.
 For example, a refund with an empty API response exits successfully with
 empty stdout.
 
