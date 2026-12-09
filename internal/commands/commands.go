@@ -16,6 +16,7 @@ func All() []*cli.Command {
 	return append(api.Commands(),
 		auth.NewCommand(),
 		context.NewCommand(),
+		newDocsCommand(),
 		events.NewCommand(),
 		manpages.NewCommand(),
 		newSearchCommand(),
