@@ -36,6 +36,29 @@ export SUMUP_API_KEY="your_api_key"
 
 You can also pass a key with `sumup --api-key "your_api_key" <command>`.
 
+Use named profiles to switch between merchants, such as a sandbox merchant and
+a live merchant. Set each key in its own environment variable, then save the
+variable name and merchant code in a profile.
+
+```bash
+sumup auth set sandbox --merchant-code MTEST --api-key-env SUMUP_SANDBOX_API_KEY
+sumup auth set live --merchant-code MLIVE --api-key-env SUMUP_LIVE_API_KEY
+sumup auth use sandbox
+sumup auth status
+sumup --profile live merchants get
+```
+
+`auth status` shows the selected profile, the credential source, whether a key
+is present, and the effective merchant. Use `context get --verify` to check the
+merchant's sandbox status through the API. `auth list` shows your saved
+profiles, `auth unset` clears the default, and `auth delete <profile>` removes
+a profile. Only environment variable names are saved in the config.
+
+`--api-key` and `SUMUP_API_KEY` take precedence over profile credentials. When
+you use either override, merchant selection falls back to the flag,
+`SUMUP_MERCHANT_CODE`, or the saved context. Unset `SUMUP_API_KEY` to use the
+credential and merchant from a profile.
+
 ## Find Commands and Options
 
 ```bash
@@ -77,7 +100,8 @@ sumup context unset
 ```
 
 Commands that accept `--merchant-code` use the flag first, then
-`SUMUP_MERCHANT_CODE`, then the saved merchant. Use
+`SUMUP_MERCHANT_CODE`, the merchant from the active credential profile, and
+the saved merchant. Use
 `sumup --json context get` to check the selection in scripts. The JSON
 `sandbox` field is `null` until verified or if the API omits sandbox status.
 

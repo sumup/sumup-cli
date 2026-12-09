@@ -10,7 +10,15 @@ import (
 
 // Config holds the CLI configuration.
 type Config struct {
-	CurrentMerchantCode string `json:"current_merchant_code,omitempty"`
+	CurrentMerchantCode string             `json:"current_merchant_code,omitempty"`
+	ActiveProfile       string             `json:"active_profile,omitempty"`
+	Profiles            map[string]Profile `json:"profiles,omitempty"`
+}
+
+// Profile pairs a merchant with the name of its credential environment variable.
+type Profile struct {
+	MerchantCode string `json:"merchant_code"`
+	APIKeyEnv    string `json:"api_key_env"`
 }
 
 // configDir returns the platform-specific configuration directory.

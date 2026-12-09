@@ -20,19 +20,19 @@ const ContextKey = "app-context"
 // Context carries shared dependencies for commands.
 type Context struct {
 	Client          *sumup.Client
+	BaseURL         string
+	Auth            AuthSelection
 	JSONOutput      bool
 	ExactTimestamps bool
 	Locale          string
 	Output          io.Writer
 	StatusOutput    io.Writer
+	apiKey          string
 }
 
 // NewContext constructs the CLI context with an initialized SumUp API client.
 func NewContext(apiKey, baseURL string, jsonOutput, exactTimestamps bool, output, statusOutput io.Writer) *Context {
-	var opts []sumupclient.ClientOption
-	if apiKey != "" {
-		opts = append(opts, sumupclient.WithAPIKey(apiKey))
-	}
+	opts := []sumupclient.ClientOption{sumupclient.WithAPIKey(apiKey)}
 	if baseURL != "" {
 		opts = append(opts, sumupclient.WithBaseURL(baseURL))
 	}
@@ -40,12 +40,19 @@ func NewContext(apiKey, baseURL string, jsonOutput, exactTimestamps bool, output
 	client := sumup.NewClient(opts...)
 	return &Context{
 		Client:          client,
+		BaseURL:         baseURL,
 		JSONOutput:      jsonOutput,
 		ExactTimestamps: exactTimestamps,
 		Locale:          detectLocale(),
 		Output:          output,
 		StatusOutput:    statusOutput,
+		apiKey:          apiKey,
 	}
+}
+
+// APIKey returns the effective credential for API requests.
+func (c *Context) APIKey() string {
+	return c.apiKey
 }
 
 func detectLocale() string {
@@ -89,7 +96,7 @@ const merchantCodeEnv = "SUMUP_MERCHANT_CODE"
 func MerchantFlag(usage string) *cli.StringFlag {
 	return &cli.StringFlag{
 		Name:  "merchant-code",
-		Usage: usage + " Falls back to " + merchantCodeEnv + " and then the saved context.",
+		Usage: usage + " Falls back to " + merchantCodeEnv + ", the active profile, and the saved context.",
 	}
 }
 
@@ -106,6 +113,9 @@ func ResolveMerchant(cmd *cli.Command, flagName string) (MerchantSelection, erro
 	}
 	if code, ok := os.LookupEnv(merchantCodeEnv); ok {
 		return MerchantSelection{Code: strings.TrimSpace(code), Source: merchantCodeEnv}, nil
+	}
+	if appCtx, ok := cmd.Root().Metadata[ContextKey].(*Context); ok && appCtx.Auth.merchantCode != "" {
+		return MerchantSelection{Code: appCtx.Auth.merchantCode, Source: "profile"}, nil
 	}
 
 	code, err := config.GetCurrentMerchantCode()

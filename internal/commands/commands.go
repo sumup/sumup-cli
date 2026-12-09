@@ -3,6 +3,7 @@ package commands
 import (
 	"github.com/urfave/cli/v3"
 
+	"github.com/sumup/sumup-cli/internal/commands/auth"
 	"github.com/sumup/sumup-cli/internal/commands/checkouts"
 	"github.com/sumup/sumup-cli/internal/commands/context"
 	"github.com/sumup/sumup-cli/internal/commands/customers"
@@ -23,6 +24,7 @@ import (
 // All returns the list of resource commands exposed by the CLI.
 func All() []*cli.Command {
 	return []*cli.Command{
+		auth.NewCommand(),
 		checkouts.NewCommand(),
 		context.NewCommand(),
 		customers.NewCommand(),
