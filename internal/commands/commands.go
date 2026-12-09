@@ -6,6 +6,7 @@ import (
 	"github.com/sumup/sumup-cli/internal/commands/api"
 	"github.com/sumup/sumup-cli/internal/commands/auth"
 	"github.com/sumup/sumup-cli/internal/commands/context"
+	"github.com/sumup/sumup-cli/internal/commands/events"
 	"github.com/sumup/sumup-cli/internal/commands/manpages"
 	"github.com/sumup/sumup-cli/internal/commands/version"
 )
@@ -15,6 +16,7 @@ func All() []*cli.Command {
 	return append(api.Commands(),
 		auth.NewCommand(),
 		context.NewCommand(),
+		events.NewCommand(),
 		manpages.NewCommand(),
 		newSearchCommand(),
 		newSchemaCommand(),

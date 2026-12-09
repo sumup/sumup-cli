@@ -1,0 +1,139 @@
+package commands_test
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/sumup/sumup-cli/internal/commands"
+)
+
+func TestEventsListen(t *testing.T) {
+	t.Setenv("SUMUP_API_KEY", "test-key")
+	t.Setenv("SUMUP_MERCHANT_CODE", "M123ABCD")
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	t.Setenv("APPDATA", dir)
+
+	const event = `{"id": "event_123", "type": "members.created", "extra": {"available": true}}`
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
+	var connections atomic.Int32
+	stream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "Bearer test-key", r.Header.Get("Authorization"))
+		assert.Equal(t, "/v0.1/merchants/M123ABCD/events/stream", r.URL.Path)
+		assert.Equal(t, "members.created,members.deleted", r.URL.Query().Get("types"))
+		conn, err := websocket.Accept(w, r, nil)
+		if !assert.NoError(t, err) {
+			return
+		}
+		defer func() { _ = conn.CloseNow() }()
+		attempt := connections.Add(1)
+		streamCtx := conn.CloseRead(ctx)
+		if !assert.NoError(t, conn.Write(streamCtx, websocket.MessageText, []byte(`{"version":1,"type":"ready"}`))) {
+			return
+		}
+		frame := fmt.Sprintf(`{"version":1,"type":"event","event":%s}`, event)
+		if !assert.NoError(t, conn.Write(streamCtx, websocket.MessageText, []byte(frame))) {
+			return
+		}
+		if attempt == 1 {
+			_ = conn.Close(websocket.StatusTryAgainLater, "try again later")
+			return
+		}
+		<-streamCtx.Done()
+	}))
+	defer stream.Close()
+
+	testURL, err := url.Parse(stream.URL)
+	require.NoError(t, err)
+	setSocketTransport(t, func(request *http.Request) (*http.Response, error) {
+		assert.Equal(t, "https", request.URL.Scheme)
+		assert.Equal(t, "socket.sumup.com", request.URL.Host)
+		routed := request.Clone(request.Context())
+		routed.URL.Scheme = testURL.Scheme
+		routed.URL.Host = testURL.Host
+		routed.Host = testURL.Host
+		return http.DefaultTransport.RoundTrip(routed)
+	})
+
+	var deliveries atomic.Int32
+	handler := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, http.MethodPost, r.Method)
+		assert.Equal(t, "/webhooks", r.URL.Path)
+		assert.Equal(t, "application/json", r.Header.Get("Content-Type"))
+		assert.Empty(t, r.Header.Get("Authorization"))
+		body, err := io.ReadAll(r.Body)
+		assert.NoError(t, err)
+		assert.Equal(t, event, string(body))
+		if deliveries.Add(1) == 1 {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		cancel()
+	}))
+	defer handler.Close()
+
+	var stdout, stderr bytes.Buffer
+	code := commands.Run(ctx, []string{
+		"sumup", "events", "listen",
+		"--events", "members.created,members.deleted", "--forward-to", handler.URL + "/webhooks",
+	}, nil, &stdout, &stderr)
+
+	require.Zero(t, code, stderr.String())
+	assert.EqualValues(t, 2, connections.Load())
+	assert.EqualValues(t, 2, deliveries.Load())
+	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
+	require.Len(t, lines, 2)
+	for _, line := range lines {
+		assert.JSONEq(t, event, line)
+	}
+	assert.Contains(t, stderr.String(), "handler returned HTTP 400")
+	assert.Contains(t, stderr.String(), "Events may have been missed")
+}
+
+func TestEventsListenRejectsUnauthorizedCredential(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	t.Setenv("APPDATA", dir)
+	setSocketTransport(t, func(request *http.Request) (*http.Response, error) {
+		assert.Empty(t, request.URL.RawQuery)
+		return &http.Response{
+			StatusCode: http.StatusUnauthorized,
+			Status:     "401 Unauthorized",
+			Body:       io.NopCloser(strings.NewReader("")),
+		}, nil
+	})
+
+	var stdout, stderr bytes.Buffer
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	code := commands.Run(ctx, []string{
+		"sumup", "--api-key", "test-key", "events", "listen", "--merchant-code", "M123ABCD",
+	}, nil, &stdout, &stderr)
+	require.NotZero(t, code)
+	assert.Contains(t, stderr.String(), "HTTP 401")
+	assert.NotContains(t, stderr.String(), "Reconnecting")
+	assert.Empty(t, stdout.String())
+}
+
+func setSocketTransport(t *testing.T, transport roundTripFunc) {
+	t.Helper()
+	previous := http.DefaultClient
+	http.DefaultClient = &http.Client{Transport: transport}
+	t.Cleanup(func() { http.DefaultClient = previous })
+}

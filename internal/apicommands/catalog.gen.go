@@ -776,3 +776,21 @@ var Operations = []Operation{
 		}},
 	},
 }
+
+var EventTypes = []EventType{
+	{Name: "checkouts.created", Description: "Sent once when a checkout is first observed in the checkout snapshot stream, even if it is already paid, failed, or expired. The event timestamp is the original checkout creation time.", ObjectType: "checkout"},
+	{Name: "checkouts.expired", Description: "Sent once when a checkout is first observed with status EXPIRED. Expiry or deactivation without an upstream snapshot cannot produce this event. Later EXPIRED snapshots do not emit another expired event.", ObjectType: "checkout"},
+	{Name: "checkouts.failed", Description: "Sent once when a checkout is first observed with status FAILED. A failed checkout can subsequently be retried and paid. Later FAILED snapshots do not emit another failed event.", ObjectType: "checkout"},
+	{Name: "checkouts.paid", Description: "Sent once when a checkout is first observed with status PAID. Later PAID snapshots do not emit another paid event. The timestamp is the snapshot update time, not necessarily the payment completion time.", ObjectType: "checkout"},
+	{Name: "checkouts.updated", Description: "Sent when a checkout snapshot is published, including creation and payment status updates. Fetch the checkout to inspect its current status. This is not a guarantee that every checkout mutation produces a notification.", ObjectType: "checkout"},
+	{Name: "members.created", Description: "Sent when a member is created, invited, or accepts an invitation for a merchant account.", ObjectType: "member"},
+	{Name: "members.deleted", Description: "Sent when a member is deleted from a merchant account.", ObjectType: "member"},
+	{Name: "members.updated", Description: "Sent when a member is updated, disabled, rejected, or expires for a merchant account.", ObjectType: "member"},
+	{Name: "readers.created", Description: "Sent when a reader is paired to a merchant account and becomes available through the Readers API.", ObjectType: "reader"},
+	{Name: "readers.deleted", Description: "Sent when a reader is unpaired from a merchant account and is no longer available through the Readers API.", ObjectType: "reader"},
+	{Name: "roles.created", Description: "Sent when a role is created for a merchant account.", ObjectType: "role"},
+	{Name: "roles.deleted", Description: "Sent when a role is deleted for a merchant account.", ObjectType: "role"},
+	{Name: "roles.updated", Description: "Sent when a role is updated for a merchant account.", ObjectType: "role"},
+	{Name: "sales.completed", Description: "Sent once per sale when its completion is observed: the sale is closed and has been fully paid. The event created_at is the sale's recorded completion time, rather than the time the notification is delivered. A delayed notification may arrive after subsequent updates, refunds, or chargebacks. Fetch the current sale using object.url with an access token that has the sales.read scope. The sale may briefly be unavailable while the Sales API catches up; retry fetching it after a 404 response. Automatic retries and manual redelivery may deliver the same event more than once; deduplicate by event id.", ObjectType: "sale"},
+	{Name: "sales.updated", Description: "Sent when a closed, fully paid sale is published or updated, including subsequent refunds and chargebacks. The first notification can occur when the sale becomes fully paid and closed. Fetch the current sale using object.url with an access token that has the sales.read scope. The sale may briefly be unavailable while the Sales API catches up; retry fetching it after a 404 response. Notifications contain the sale identity rather than a snapshot, and delivery order is not guaranteed.", ObjectType: "sale"},
+}
