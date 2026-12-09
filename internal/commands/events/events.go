@@ -17,6 +17,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/sumup/sumup-cli/internal/app"
+	"github.com/sumup/sumup-cli/internal/display"
 	"github.com/sumup/sumup-cli/internal/display/message"
 )
 
@@ -183,12 +184,7 @@ func (l *eventListener) stream(ctx context.Context, endpoint string, options *we
 			return false, errors.New("expected a version 1 event frame from the event stream")
 		}
 
-		var line bytes.Buffer
-		if err := json.Compact(&line, frame.Event); err != nil {
-			return false, fmt.Errorf("format event JSON: %w", err)
-		}
-		line.WriteByte('\n')
-		if _, err := line.WriteTo(l.output); err != nil {
+		if err := display.PrintJSONLine(l.output, frame.Event); err != nil {
 			return false, fmt.Errorf("write event: %w", err)
 		}
 		if l.forward != nil {

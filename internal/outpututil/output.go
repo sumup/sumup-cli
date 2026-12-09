@@ -37,5 +37,5 @@ func terminalCapabilities(termEnv, noColorEnv string) Terminal {
 	if strings.EqualFold(strings.TrimSpace(termEnv), "dumb") {
 		return Terminal{}
 	}
-	return Terminal{Unicode: true, Styled: strings.TrimSpace(noColorEnv) == ""}
+	return Terminal{Unicode: true, Styled: noColorEnv == ""}
 }
