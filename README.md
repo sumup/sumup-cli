@@ -153,6 +153,28 @@ command works offline and writes JSON to stdout.
 sumup events types
 ```
 
+## Listen to Webhook Events
+
+Use a SumUp bearer credential that can read events for the selected merchant.
+The CLI connects to the SumUp socket gateway and prints one JSON object per
+line.
+
+```bash
+sumup events listen
+```
+
+Use `--merchant-code M123ABCD` to select a merchant explicitly. Filter events or
+forward them to a local handler:
+
+```bash
+sumup events listen --events members.created,members.deleted \
+  --forward-to http://localhost:3000/webhooks
+```
+
+Forwarded POST requests contain the event JSON and are unsigned. The CLI
+reconnects after temporary disconnects and reports possible gaps. The stream
+delivers live events while connected.
+
 ## Use Output in Scripts
 
 API commands write JSON to stdout by default. Plain-text API responses such as
