@@ -4,31 +4,52 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/url"
 	"strings"
 	"time"
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	sumup "github.com/sumup/sumup-go"
+	"github.com/sumup/sumup-cli/internal/app"
 
 	"github.com/sumup/sumup-cli/internal/display/message"
 )
 
 const debounceDelay = 500 * time.Millisecond
 
-func pickMerchant(ctx context.Context, client *sumup.Client, in io.Reader, out, statusOut io.Writer) (*sumup.Membership, error) {
-	status := sumup.MembershipStatusAccepted
-	params := sumup.MembershipsListParams{
-		Status: &status,
-	}
+type membership struct {
+	Resource membershipResource `json:"resource"`
+}
 
-	response, err := client.Memberships.List(ctx, params)
+type membershipResource struct {
+	ID         string         `json:"id"`
+	Name       string         `json:"name"`
+	Type       string         `json:"type"`
+	Attributes map[string]any `json:"attributes"`
+}
+
+func listMemberships(ctx context.Context, client *app.Context, query url.Values) ([]membership, error) {
+	if query == nil {
+		query = make(url.Values)
+	}
+	query.Set("status", "accepted")
+	var result struct {
+		Items []membership `json:"items"`
+	}
+	if err := client.GetJSON(ctx, "/v0.1/memberships", query, &result); err != nil {
+		return nil, err
+	}
+	return result.Items, nil
+}
+
+func pickMerchant(ctx context.Context, client *app.Context, in io.Reader, out, statusOut io.Writer) (*membership, error) {
+	memberships, err := listMemberships(ctx, client, nil)
 	if err != nil {
 		return nil, fmt.Errorf("list memberships: %w", err)
 	}
 
-	if len(response.Items) == 0 {
+	if len(memberships) == 0 {
 		return nil, message.Warn(statusOut, "No memberships found.")
 	}
 
@@ -41,9 +62,9 @@ func pickMerchant(ctx context.Context, client *sumup.Client, in io.Reader, out, 
 		ctx:             ctx,
 		navigationStack: []navigationLevel{},
 		currentLevel: navigationLevel{
-			memberships: response.Items,
+			memberships: memberships,
 		},
-		displayed:   response.Items,
+		displayed:   memberships,
 		searchInput: searchInput,
 	}, tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out))
 	result, err := p.Run()
@@ -62,7 +83,7 @@ func pickMerchant(ctx context.Context, client *sumup.Client, in io.Reader, out, 
 
 type searchResultMsg struct {
 	requestID   int
-	memberships []sumup.Membership
+	memberships []membership
 	err         error
 }
 
@@ -70,7 +91,7 @@ type searchResultMsg struct {
 type searchDebounceMsg struct{}
 
 type navigationLevel struct {
-	memberships []sumup.Membership
+	memberships []membership
 	parentID    string
 	parentType  string
 	parentName  string
@@ -78,7 +99,7 @@ type navigationLevel struct {
 
 type model struct {
 	ctx    context.Context
-	client *sumup.Client
+	client *app.Context
 	// Error state
 	err error
 	// Stack of navigation levels for back navigation
@@ -86,7 +107,7 @@ type model struct {
 	// Current level being displayed
 	currentLevel navigationLevel
 	// Currently displayed items (filtered or all)
-	displayed []sumup.Membership
+	displayed []membership
 	// Current cursor position in the list
 	cursor int
 	// Search input field
@@ -94,7 +115,7 @@ type model struct {
 	// Whether search mode is active
 	searching bool
 	// Selected membership (if any)
-	selected *sumup.Membership
+	selected *membership
 	// Whether a search is in progress
 	loading bool
 	// Last executed search query to avoid duplicate requests
@@ -148,7 +169,7 @@ func (m *model) popLevel() {
 func (m *model) drillDownIntoOrg(orgID, orgName string) tea.Cmd {
 	parentType := "organization"
 	newLevel := navigationLevel{
-		memberships: []sumup.Membership{},
+		memberships: []membership{},
 		parentID:    orgID,
 		parentType:  parentType,
 		parentName:  orgName,
@@ -176,29 +197,22 @@ func (m *model) startMembershipSearch(query string, parentID string, parentType 
 
 func (m model) searchMemberships(requestID int, query string, parentID string, parentType string) tea.Cmd {
 	return func() tea.Msg {
-		status := sumup.MembershipStatusAccepted
-		params := sumup.MembershipsListParams{
-			Status: &status,
-		}
-
+		queryValues := make(url.Values)
 		if query != "" {
-			params.ResourceName = &query
+			queryValues.Set("resource.name", query)
 		}
-
 		if parentID != "" {
-			params.ResourceParentID = &parentID
+			queryValues.Set("resource.parent.id", parentID)
 		}
-
 		if parentType != "" {
-			params.ResourceParentType = &parentType
+			queryValues.Set("resource.parent.type", parentType)
 		}
-
-		response, err := m.client.Memberships.List(m.ctx, params)
+		memberships, err := listMemberships(m.ctx, m.client, queryValues)
 		if err != nil {
 			return searchResultMsg{requestID: requestID, err: err}
 		}
 
-		return searchResultMsg{requestID: requestID, memberships: response.Items}
+		return searchResultMsg{requestID: requestID, memberships: memberships}
 	}
 }
 

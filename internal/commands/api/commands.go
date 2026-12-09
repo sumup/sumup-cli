@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"strings"
@@ -14,19 +15,20 @@ import (
 
 // Command paths that predate the OpenAPI naming convention.
 var commandPaths = map[string]string{
-	"CreateApplePaySession":       "apple-pay-session",
-	"GetPaymentMethods":           "payment-methods",
-	"ListPaymentInstruments":      "payment-instruments list",
-	"DeactivatePaymentInstrument": "payment-instruments deactivate",
-	"ListPersons":                 "persons list",
-	"GetPerson":                   "persons get",
-	"CreateReader":                "add",
-	"GetReaderStatus":             "status",
-	"CreateReaderCheckout":        "checkout",
-	"CreateGoReaderCheckout":      "go-checkout",
-	"CreateReaderTerminate":       "terminate",
-	"GetReaderSettings":           "settings get",
-	"UpdateReaderSettings":        "settings update",
+	"CreateApplePaySession":       "checkouts apple-pay-session",
+	"GetPaymentMethods":           "checkouts payment-methods",
+	"ListPaymentInstruments":      "customers payment-instruments list",
+	"DeactivatePaymentInstrument": "customers payment-instruments deactivate",
+	"ListPersons":                 "merchants persons list",
+	"GetPerson":                   "merchants persons get",
+	"CreateReader":                "readers add",
+	"GetReaderStatus":             "readers status",
+	"CreateReaderCheckout":        "readers checkout",
+	"CreateGoReaderCheckout":      "readers go-checkout",
+	"CreateReaderTerminate":       "readers terminate",
+	"GetReaderSettings":           "readers settings get",
+	"UpdateReaderSettings":        "readers settings update",
+	"GetReaderCheckout":           "readers get-checkout",
 }
 
 // Commands constructs the public API command tree from the generated catalog.
@@ -36,11 +38,8 @@ func Commands() []*cli.Command {
 		if operation.Unsupported {
 			continue
 		}
-		path := commandPaths[operation.ID]
-		if path == "" {
-			path = kebab(operation.SDKMethod)
-		}
-		names := append([]string{kebab(operation.Client)}, strings.Fields(path)...)
+		path := cmp.Or(commandPaths[operation.ID], kebab(operation.Resource)+" "+kebab(operation.MethodName))
+		names := strings.Fields(path)
 		parent := root
 		for _, name := range names[:len(names)-1] {
 			group := parent.Command(name)

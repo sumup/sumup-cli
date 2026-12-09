@@ -15,6 +15,7 @@ import (
 
 	"github.com/sumup/sumup-cli/internal/apicommands"
 	"github.com/sumup/sumup-cli/internal/commands"
+	"github.com/sumup/sumup-cli/internal/openapi"
 )
 
 func TestGenerate(t *testing.T) {
@@ -76,9 +77,7 @@ func TestGenerate(t *testing.T) {
 func TestGenerateWithSpecIncludesFullAndPartialRefunds(t *testing.T) {
 	t.Parallel()
 
-	specPath, err := pinnedSpecPath()
-	require.NoError(t, err)
-	raw, err := os.ReadFile(specPath)
+	raw, err := openapi.Read("")
 	require.NoError(t, err)
 	var spec map[string]any
 	require.NoError(t, json.Unmarshal(raw, &spec))

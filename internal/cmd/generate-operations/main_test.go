@@ -67,8 +67,8 @@ func TestParseOperations(t *testing.T) {
 	require.Len(t, operations, 1)
 	assert.Equal(t, operation{
 		ID:           "CreateWidget",
-		Client:       "Widgets",
-		SDKMethod:    "CreateWidget",
+		Resource:     "Widgets",
+		MethodName:   "CreateWidget",
 		HTTPMethod:   "POST",
 		Path:         "/widgets/{widget_id}",
 		Summary:      "Create a widget",
@@ -105,8 +105,8 @@ func TestRenderCatalog(t *testing.T) {
 
 	generated, err := renderCatalog(document, "v4.5.6", spec, []operation{{
 		ID:          "ListWidgets",
-		Client:      "Widgets",
-		SDKMethod:   "List",
+		Resource:    "Widgets",
+		MethodName:  "List",
 		HTTPMethod:  "GET",
 		Path:        "/widgets",
 		Summary:     "List widgets",
@@ -115,9 +115,9 @@ func TestRenderCatalog(t *testing.T) {
 
 	require.NoError(t, err)
 	output := string(generated)
-	assert.Contains(t, output, `CatalogSDKVersion     = "v4.5.6"`)
+	assert.Contains(t, output, "from v4.5.6. DO NOT EDIT.")
 	assert.Regexp(t, `ID:\s+"ListWidgets"`, output)
-	assert.Regexp(t, `SDKMethod:\s+"List"`, output)
+	assert.Regexp(t, `MethodName:\s+"List"`, output)
 	assert.Contains(t, output, `Description: "Returns every widget."`)
 	assert.Contains(t, output, `var EventTypes = []EventType{
 	{Name: "widgets.created", Description: "Widget created", ObjectType: "widget"},
@@ -136,7 +136,7 @@ func TestParseOperationWithoutMethodOverride(t *testing.T) {
 	})
 
 	require.NoError(t, err)
-	assert.Equal(t, "ListSalesV10", parsed.SDKMethod)
+	assert.Equal(t, "ListSalesV10", parsed.MethodName)
 }
 
 func TestParseOperationsRejectsMissingReference(t *testing.T) {

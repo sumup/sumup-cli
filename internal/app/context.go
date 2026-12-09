@@ -7,8 +7,6 @@ import (
 	"os"
 	"strings"
 
-	sumup "github.com/sumup/sumup-go"
-	sumupclient "github.com/sumup/sumup-go/client"
 	"github.com/urfave/cli/v3"
 
 	"github.com/sumup/sumup-cli/internal/config"
@@ -19,7 +17,6 @@ const ContextKey = "app-context"
 
 // Context carries shared dependencies for commands.
 type Context struct {
-	Client       *sumup.Client
 	BaseURL      string
 	Auth         AuthSelection
 	JSONOutput   bool
@@ -28,16 +25,9 @@ type Context struct {
 	apiKey       string
 }
 
-// NewContext constructs the CLI context with an initialized SumUp API client.
+// NewContext constructs the CLI context with the resolved credential and API base URL.
 func NewContext(apiKey, baseURL string, jsonOutput bool, output, statusOutput io.Writer) *Context {
-	opts := []sumupclient.ClientOption{sumupclient.WithAPIKey(apiKey)}
-	if baseURL != "" {
-		opts = append(opts, sumupclient.WithBaseURL(baseURL))
-	}
-
-	client := sumup.NewClient(opts...)
 	return &Context{
-		Client:       client,
 		BaseURL:      baseURL,
 		JSONOutput:   jsonOutput,
 		Output:       output,

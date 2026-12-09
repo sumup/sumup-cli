@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 
-	sumupclient "github.com/sumup/sumup-go/client"
 	"github.com/urfave/cli/v3"
 
 	"github.com/sumup/sumup-cli/internal/app"
@@ -38,7 +37,7 @@ func NewRoot(stdin io.Reader, stdout, stderr io.Writer) *cli.Command {
 			&cli.StringFlag{
 				Name:    "base-url",
 				Usage:   "Base URL for SumUp API calls.",
-				Value:   sumupclient.APIUrl,
+				Value:   app.DefaultAPIURL,
 				Sources: cli.EnvVars("SUMUP_BASE_URL"),
 			},
 			&cli.BoolFlag{

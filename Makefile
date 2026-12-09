@@ -21,7 +21,7 @@ test: ## Run tests
 	go test -v -failfast -race -timeout 10m ./...
 
 .PHONY: generate
-generate: ## Generate the OpenAPI operation catalog from the pinned SDK
+generate: ## Generate the operation catalog from the pinned public OpenAPI snapshot
 	go generate ./internal/apicommands
 
 CODESAMPLES_OUT ?= code-samples.json

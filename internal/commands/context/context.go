@@ -3,6 +3,7 @@ package context
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/urfave/cli/v3"
@@ -85,7 +86,7 @@ func setContext(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	selected, err := pickMerchant(ctx, appCtx.Client, root.Reader, appCtx.Output, appCtx.StatusOutput)
+	selected, err := pickMerchant(ctx, appCtx, root.Reader, appCtx.Output, appCtx.StatusOutput)
 	if err != nil {
 		return err
 	}
@@ -149,8 +150,11 @@ func getContext(ctx context.Context, cmd *cli.Command) error {
 		if selection.MerchantCode == "" {
 			return fmt.Errorf("set a merchant context or provide --merchant-code to verify a merchant")
 		}
-		merchant, err := appCtx.Client.Merchants.Get(ctx, selection.MerchantCode)
-		if err != nil {
+		var merchant struct {
+			Sandbox *bool `json:"sandbox"`
+		}
+		path := "/v1/merchants/" + url.PathEscape(selection.MerchantCode)
+		if err := appCtx.GetJSON(ctx, path, nil, &merchant); err != nil {
 			return fmt.Errorf("verify merchant context: %w", err)
 		}
 		selection.Sandbox = merchant.Sandbox
