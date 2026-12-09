@@ -3,6 +3,7 @@
 package apicommands
 
 import (
+	"encoding/json"
 	"fmt"
 
 	"github.com/urfave/cli/v3"
@@ -14,32 +15,41 @@ const operationIDMetadataKey = "sumup.openapi.operation-id"
 
 // Parameter describes an OpenAPI operation parameter.
 type Parameter struct {
-	Name        string `json:"name"`
-	Location    string `json:"in"`
-	Description string `json:"description,omitempty"`
-	Type        string `json:"type,omitempty"`
-	Format      string `json:"format,omitempty"`
-	Required    bool   `json:"required"`
+	Name        string   `json:"name"`
+	Location    string   `json:"in"`
+	Description string   `json:"description,omitempty"`
+	Type        string   `json:"type"`
+	Format      string   `json:"format,omitempty"`
+	Required    bool     `json:"required"`
+	Enum        []string `json:"enum,omitempty"`
+	ItemType    string   `json:"item_type,omitempty"`
+	Style       string   `json:"style,omitempty"`
+	Explode     *bool    `json:"explode,omitempty"`
 }
 
 // RequestBody describes the JSON request body accepted by an operation.
 type RequestBody struct {
-	Schema   string `json:"schema,omitempty"`
-	Required bool   `json:"required"`
+	Schema      string          `json:"schema,omitempty"`
+	Required    bool            `json:"required"`
+	Description string          `json:"description,omitempty"`
+	JSONSchema  json.RawMessage `json:"json_schema,omitempty"`
 }
 
 // Operation describes one SDK method generated from an OpenAPI operation.
 type Operation struct {
-	ID          string
-	Client      string
-	SDKMethod   string
-	HTTPMethod  string
-	Path        string
-	Summary     string
-	Description string
-	Unsupported bool
-	Parameters  []Parameter
-	RequestBody *RequestBody
+	ID           string
+	Client       string
+	SDKMethod    string
+	HTTPMethod   string
+	Path         string
+	Summary      string
+	Description  string
+	Unsupported  bool
+	Deprecated   bool
+	Scopes       [][]string
+	TextResponse bool
+	Parameters   []Parameter
+	RequestBody  *RequestBody
 }
 
 // Lookup returns the generated operation with the given OpenAPI operation ID.

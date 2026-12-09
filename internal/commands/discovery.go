@@ -119,6 +119,7 @@ type apiSchema struct {
 	Method      string                   `json:"method"`
 	Path        string                   `json:"path"`
 	Parameters  []apicommands.Parameter  `json:"parameters,omitempty"`
+	Scopes      [][]string               `json:"oauth_scope_alternatives,omitempty"`
 	RequestBody *apicommands.RequestBody `json:"request_body,omitempty"`
 }
 
@@ -164,7 +165,7 @@ func showSchema(_ context.Context, cmd *cli.Command) error {
 		operation, _ := apicommands.Lookup(id)
 		schema.API = &apiSchema{
 			OperationID: id, Method: operation.HTTPMethod, Path: operation.Path,
-			Parameters: operation.Parameters, RequestBody: operation.RequestBody,
+			Parameters: operation.Parameters, Scopes: operation.Scopes, RequestBody: operation.RequestBody,
 		}
 	}
 	return display.PrintJSON(root.Writer, schema)

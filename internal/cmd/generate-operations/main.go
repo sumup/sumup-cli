@@ -9,6 +9,8 @@ import (
 	"flag"
 	"fmt"
 	"go/format"
+	"maps"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,62 +36,87 @@ type openAPIDocument struct {
 	Info struct {
 		Version string `json:"version"`
 	} `json:"info"`
-	Paths map[string]pathItem `json:"paths"`
+	Paths      map[string]pathItem   `json:"paths"`
+	Security   []securityRequirement `json:"security"`
+	Components struct {
+		Parameters      map[string]json.RawMessage `json:"parameters"`
+		RequestBodies   map[string]json.RawMessage `json:"requestBodies"`
+		Responses       map[string]json.RawMessage `json:"responses"`
+		Schemas         map[string]json.RawMessage `json:"schemas"`
+		SecuritySchemes map[string]struct {
+			Type string `json:"type"`
+		} `json:"securitySchemes"`
+	} `json:"components"`
 }
 
 type pathItem struct {
-	Parameters []openAPIParameter `json:"parameters"`
-	Delete     *openAPIOperation  `json:"delete"`
-	Get        *openAPIOperation  `json:"get"`
-	Patch      *openAPIOperation  `json:"patch"`
-	Post       *openAPIOperation  `json:"post"`
-	Put        *openAPIOperation  `json:"put"`
+	Parameters []json.RawMessage `json:"parameters"`
+	Delete     *openAPIOperation `json:"delete"`
+	Get        *openAPIOperation `json:"get"`
+	Head       *openAPIOperation `json:"head"`
+	Options    *openAPIOperation `json:"options"`
+	Patch      *openAPIOperation `json:"patch"`
+	Post       *openAPIOperation `json:"post"`
+	Put        *openAPIOperation `json:"put"`
+	Trace      *openAPIOperation `json:"trace"`
 }
 
+type securityRequirement map[string][]string
+
 type openAPIOperation struct {
-	OperationID string              `json:"operationId"`
-	Summary     string              `json:"summary"`
-	Description string              `json:"description"`
-	Tags        []string            `json:"tags"`
-	Parameters  []openAPIParameter  `json:"parameters"`
-	RequestBody *openAPIRequestBody `json:"requestBody"`
+	OperationID string                     `json:"operationId"`
+	Summary     string                     `json:"summary"`
+	Description string                     `json:"description"`
+	Tags        []string                   `json:"tags"`
+	Parameters  []json.RawMessage          `json:"parameters"`
+	RequestBody json.RawMessage            `json:"requestBody"`
+	Responses   map[string]json.RawMessage `json:"responses"`
+	Security    []securityRequirement      `json:"security"`
+	Deprecated  bool                       `json:"deprecated"`
 	Codegen     struct {
 		MethodName string `json:"method_name"`
 	} `json:"x-codegen"`
 }
 
 type openAPIParameter struct {
-	Name        string        `json:"name"`
-	Location    string        `json:"in"`
-	Description string        `json:"description"`
-	Required    bool          `json:"required"`
-	Schema      openAPISchema `json:"schema"`
+	Name        string          `json:"name"`
+	Location    string          `json:"in"`
+	Description string          `json:"description"`
+	Required    bool            `json:"required"`
+	Schema      json.RawMessage `json:"schema"`
+	Style       string          `json:"style"`
+	Explode     *bool           `json:"explode"`
 }
 
 type openAPIRequestBody struct {
-	Required bool `json:"required"`
-	Content  map[string]struct {
-		Schema openAPISchema `json:"schema"`
+	Description string `json:"description"`
+	Required    bool   `json:"required"`
+	Content     map[string]struct {
+		Schema json.RawMessage `json:"schema"`
 	} `json:"content"`
 }
 
 type openAPISchema struct {
-	Reference string `json:"$ref"`
-	Type      string `json:"type"`
-	Format    string `json:"format"`
+	Type   string            `json:"type"`
+	Format string            `json:"format"`
+	Enum   []json.RawMessage `json:"enum"`
+	Items  json.RawMessage   `json:"items"`
 }
 
 type operation struct {
-	ID          string
-	Client      string
-	SDKMethod   string
-	HTTPMethod  string
-	Path        string
-	Summary     string
-	Description string
-	Unsupported bool
-	Parameters  []parameter
-	RequestBody *requestBody
+	ID           string
+	Client       string
+	SDKMethod    string
+	HTTPMethod   string
+	Path         string
+	Summary      string
+	Description  string
+	Unsupported  bool
+	Deprecated   bool
+	Scopes       [][]string
+	TextResponse bool
+	Parameters   []parameter
+	RequestBody  *requestBody
 }
 
 type parameter struct {
@@ -99,11 +126,17 @@ type parameter struct {
 	Type        string
 	Format      string
 	Required    bool
+	Enum        []string
+	ItemType    string
+	Style       string
+	Explode     *bool
 }
 
 type requestBody struct {
-	Schema   string
-	Required bool
+	Schema      string
+	Required    bool
+	Description string
+	JSONSchema  json.RawMessage
 }
 
 func main() {
@@ -203,33 +236,35 @@ func parseOperations(spec []byte) (*openAPIDocument, []operation, error) {
 		return nil, nil, errors.New("OpenAPI document has no info.version")
 	}
 
-	paths := make([]string, 0, len(document.Paths))
-	for path := range document.Paths {
-		paths = append(paths, path)
-	}
-	slices.Sort(paths)
-
 	operations := make([]operation, 0)
-	for _, path := range paths {
+	seenOperations := make(map[string]bool)
+	for _, path := range slices.Sorted(maps.Keys(document.Paths)) {
 		item := document.Paths[path]
 		for _, candidate := range []struct {
 			method    string
 			operation *openAPIOperation
 		}{
-			{method: "DELETE", operation: item.Delete},
-			{method: "GET", operation: item.Get},
-			{method: "PATCH", operation: item.Patch},
-			{method: "POST", operation: item.Post},
-			{method: "PUT", operation: item.Put},
+			{method: http.MethodDelete, operation: item.Delete},
+			{method: http.MethodGet, operation: item.Get},
+			{method: http.MethodHead, operation: item.Head},
+			{method: http.MethodOptions, operation: item.Options},
+			{method: http.MethodPatch, operation: item.Patch},
+			{method: http.MethodPost, operation: item.Post},
+			{method: http.MethodPut, operation: item.Put},
+			{method: http.MethodTrace, operation: item.Trace},
 		} {
 			if candidate.operation == nil {
 				continue
 			}
 
-			parsed, err := parseOperation(path, candidate.method, item.Parameters, candidate.operation)
+			parsed, err := document.parseOperation(path, candidate.method, item.Parameters, candidate.operation)
 			if err != nil {
 				return nil, nil, err
 			}
+			if seenOperations[parsed.ID] {
+				return nil, nil, fmt.Errorf("duplicate operationId %q", parsed.ID)
+			}
+			seenOperations[parsed.ID] = true
 			operations = append(operations, parsed)
 		}
 	}
@@ -247,7 +282,7 @@ func parseOperations(spec []byte) (*openAPIDocument, []operation, error) {
 	return &document, operations, nil
 }
 
-func parseOperation(path, httpMethod string, pathParameters []openAPIParameter, source *openAPIOperation) (operation, error) {
+func (document *openAPIDocument) parseOperation(path, httpMethod string, pathParameters []json.RawMessage, source *openAPIOperation) (operation, error) {
 	if source.OperationID == "" {
 		return operation{}, fmt.Errorf("%s %s has no operationId", httpMethod, path)
 	}
@@ -267,22 +302,25 @@ func parseOperation(path, httpMethod string, pathParameters []openAPIParameter, 
 		Path:        path,
 		Summary:     strings.TrimSpace(source.Summary),
 		Description: strings.TrimSpace(source.Description),
+		Deprecated:  source.Deprecated,
+		Scopes:      document.oauthScopes(source.Security),
 	}
 	_, result.Unsupported = unsupportedOperationIDs[source.OperationID]
-	for _, sourceParameter := range append(slices.Clone(pathParameters), source.Parameters...) {
-		result.Parameters = append(result.Parameters, parameter{
-			Name:        sourceParameter.Name,
-			Location:    sourceParameter.Location,
-			Description: strings.TrimSpace(sourceParameter.Description),
-			Type:        schemaName(sourceParameter.Schema),
-			Format:      sourceParameter.Schema.Format,
-			Required:    sourceParameter.Required,
-		})
+
+	parameters, err := document.parseParameters(pathParameters, source.Parameters)
+	if err != nil {
+		return operation{}, fmt.Errorf("operation %q parameters: %w", source.OperationID, err)
 	}
-	if source.RequestBody != nil {
-		body := requestBody{Required: source.RequestBody.Required}
-		if mediaType, ok := source.RequestBody.Content["application/json"]; ok {
-			body.Schema = schemaName(mediaType.Schema)
+	result.Parameters = parameters
+	result.TextResponse, err = document.hasTextResponse(source.Responses)
+	if err != nil {
+		return operation{}, fmt.Errorf("operation %q responses: %w", source.OperationID, err)
+	}
+
+	if len(source.RequestBody) > 0 {
+		body, err := document.parseRequestBody(source.RequestBody)
+		if err != nil {
+			return operation{}, fmt.Errorf("operation %q request body: %w", source.OperationID, err)
 		}
 		result.RequestBody = &body
 	}
@@ -290,12 +328,26 @@ func parseOperation(path, httpMethod string, pathParameters []openAPIParameter, 
 	return result, nil
 }
 
-func schemaName(schema openAPISchema) string {
-	if schema.Reference != "" {
-		parts := strings.Split(schema.Reference, "/")
-		return parts[len(parts)-1]
+func (document *openAPIDocument) oauthScopes(security []securityRequirement) [][]string {
+	if security == nil {
+		security = document.Security
 	}
-	return schema.Type
+	var alternatives [][]string
+	for _, requirement := range security {
+		var scopes []string
+		for _, name := range slices.Sorted(maps.Keys(requirement)) {
+			if document.Components.SecuritySchemes[name].Type == "oauth2" {
+				if scopes == nil {
+					scopes = []string{}
+				}
+				scopes = append(scopes, requirement[name]...)
+			}
+		}
+		if scopes != nil {
+			alternatives = append(alternatives, scopes)
+		}
+	}
+	return alternatives
 }
 
 func upperCamel(value string) string {
@@ -338,16 +390,43 @@ func renderCatalog(openAPIVersion, sdkVersion string, spec []byte, operations []
 		if operation.Unsupported {
 			output.WriteString("\t\tUnsupported: true,\n")
 		}
+		if operation.Deprecated {
+			output.WriteString("\t\tDeprecated: true,\n")
+		}
+		if len(operation.Scopes) > 0 {
+			fmt.Fprintf(&output, "\t\tScopes: %#v,\n", operation.Scopes)
+		}
+		if operation.TextResponse {
+			output.WriteString("\t\tTextResponse: true,\n")
+		}
 		if len(operation.Parameters) > 0 {
 			output.WriteString("\t\tParameters: []Parameter{\n")
 			for _, parameter := range operation.Parameters {
-				fmt.Fprintf(&output, "\t\t\t{Name: %q, Location: %q, Description: %q, Type: %q, Format: %q, Required: %t},\n",
+				fmt.Fprintf(&output, "\t\t\t{Name: %q, Location: %q, Description: %q, Type: %q, Format: %q, Required: %t",
 					parameter.Name, parameter.Location, parameter.Description, parameter.Type, parameter.Format, parameter.Required)
+				if len(parameter.Enum) > 0 {
+					fmt.Fprintf(&output, ", Enum: %#v", parameter.Enum)
+				}
+				if parameter.ItemType != "" {
+					fmt.Fprintf(&output, ", ItemType: %q", parameter.ItemType)
+				}
+				if parameter.Style != "" {
+					fmt.Fprintf(&output, ", Style: %q", parameter.Style)
+				}
+				if parameter.Explode != nil {
+					fmt.Fprintf(&output, ", Explode: new(%t)", *parameter.Explode)
+				}
+				output.WriteString("},\n")
 			}
 			output.WriteString("\t\t},\n")
 		}
 		if operation.RequestBody != nil {
-			fmt.Fprintf(&output, "\t\tRequestBody: &RequestBody{Schema: %q, Required: %t},\n", operation.RequestBody.Schema, operation.RequestBody.Required)
+			body := operation.RequestBody
+			fmt.Fprintf(&output, "\t\tRequestBody: &RequestBody{Schema: %q, Required: %t, Description: %q", body.Schema, body.Required, body.Description)
+			if len(body.JSONSchema) > 0 {
+				fmt.Fprintf(&output, ", JSONSchema: []byte(%q)", body.JSONSchema)
+			}
+			output.WriteString("},\n")
 		}
 		output.WriteString("\t},\n")
 	}
