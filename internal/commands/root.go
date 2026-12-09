@@ -28,9 +28,12 @@ func NewRoot(stdin io.Reader, stdout, stderr io.Writer) *cli.Command {
 		},
 		Flags: []cli.Flag{
 			&cli.StringFlag{
-				Name:    "api-key",
-				Usage:   "API key used for authorization. Falls back to SUMUP_API_KEY.",
-				Sources: cli.EnvVars("SUMUP_API_KEY"),
+				Name:  "api-key",
+				Usage: "API key used for authorization. Falls back to SUMUP_API_KEY and the active profile.",
+			},
+			&cli.StringFlag{
+				Name:  "profile",
+				Usage: "Select an authentication profile for this invocation.",
 			},
 			&cli.StringFlag{
 				Name:    "base-url",
@@ -51,15 +54,11 @@ func NewRoot(stdin io.Reader, stdout, stderr io.Writer) *cli.Command {
 		// Run owns diagnostics and exit codes, including CLI framework errors.
 		ExitErrHandler: func(context.Context, *cli.Command, error) {},
 		Before: func(ctx context.Context, cmd *cli.Command) (context.Context, error) {
-			root := cmd.Root()
-			root.Metadata[app.ContextKey] = app.NewContext(
-				cmd.String("api-key"),
-				cmd.String("base-url"),
-				cmd.Bool("json"),
-				cmd.Bool("exact-timestamps"),
-				root.Writer,
-				root.ErrWriter,
-			)
+			appCtx, err := app.NewCommandContext(cmd)
+			if err != nil {
+				return ctx, err
+			}
+			cmd.Root().Metadata[app.ContextKey] = appCtx
 			return ctx, nil
 		},
 		Commands: All(),
