@@ -139,6 +139,7 @@ type requestBody struct {
 	Required    bool
 	Description string
 	JSONSchema  json.RawMessage
+	Fields      []parameter
 }
 
 func main() {
@@ -402,31 +403,20 @@ func renderCatalog(document *openAPIDocument, sdkVersion string, spec []byte, op
 			output.WriteString("\t\tTextResponse: true,\n")
 		}
 		if len(operation.Parameters) > 0 {
-			output.WriteString("\t\tParameters: []Parameter{\n")
-			for _, parameter := range operation.Parameters {
-				fmt.Fprintf(&output, "\t\t\t{Name: %q, Location: %q, Description: %q, Type: %q, Format: %q, Required: %t",
-					parameter.Name, parameter.Location, parameter.Description, parameter.Type, parameter.Format, parameter.Required)
-				if len(parameter.Enum) > 0 {
-					fmt.Fprintf(&output, ", Enum: %#v", parameter.Enum)
-				}
-				if parameter.ItemType != "" {
-					fmt.Fprintf(&output, ", ItemType: %q", parameter.ItemType)
-				}
-				if parameter.Style != "" {
-					fmt.Fprintf(&output, ", Style: %q", parameter.Style)
-				}
-				if parameter.Explode != nil {
-					fmt.Fprintf(&output, ", Explode: new(%t)", *parameter.Explode)
-				}
-				output.WriteString("},\n")
-			}
-			output.WriteString("\t\t},\n")
+			output.WriteString("\t\tParameters: ")
+			renderParameters(&output, operation.Parameters)
+			output.WriteString(",\n")
 		}
 		if operation.RequestBody != nil {
 			body := operation.RequestBody
 			fmt.Fprintf(&output, "\t\tRequestBody: &RequestBody{Schema: %q, Required: %t, Description: %q", body.Schema, body.Required, body.Description)
 			if len(body.JSONSchema) > 0 {
 				fmt.Fprintf(&output, ", JSONSchema: []byte(%q)", body.JSONSchema)
+			}
+			if len(body.Fields) > 0 {
+				output.WriteString(", Fields: ")
+				renderParameters(&output, body.Fields)
+				output.WriteString(",")
 			}
 			output.WriteString("},\n")
 		}
@@ -448,4 +438,26 @@ func renderCatalog(document *openAPIDocument, sdkVersion string, spec []byte, op
 		return nil, fmt.Errorf("format generated catalog: %w", err)
 	}
 	return formatted, nil
+}
+
+func renderParameters(output *bytes.Buffer, parameters []parameter) {
+	output.WriteString("[]Parameter{\n")
+	for _, parameter := range parameters {
+		fmt.Fprintf(output, "\t\t\t{Name: %q, Location: %q, Description: %q, Type: %q, Format: %q, Required: %t",
+			parameter.Name, parameter.Location, parameter.Description, parameter.Type, parameter.Format, parameter.Required)
+		if len(parameter.Enum) > 0 {
+			fmt.Fprintf(output, ", Enum: %#v", parameter.Enum)
+		}
+		if parameter.ItemType != "" {
+			fmt.Fprintf(output, ", ItemType: %q", parameter.ItemType)
+		}
+		if parameter.Style != "" {
+			fmt.Fprintf(output, ", Style: %q", parameter.Style)
+		}
+		if parameter.Explode != nil {
+			fmt.Fprintf(output, ", Explode: new(%t)", *parameter.Explode)
+		}
+		output.WriteString("},\n")
+	}
+	output.WriteString("}")
 }

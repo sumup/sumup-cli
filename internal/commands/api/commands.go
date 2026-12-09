@@ -64,15 +64,12 @@ func Commands() []*cli.Command {
 
 func command(name string, operation apicommands.Operation) *cli.Command {
 	cmd := &cli.Command{
-		Name:        name,
-		Usage:       operation.Summary,
-		Description: operation.Description,
-		Action: func(ctx context.Context, cmd *cli.Command) error {
-			return run(ctx, cmd, operation)
-		},
+		Name:                      name,
+		Usage:                     operation.Summary,
+		Description:               operation.Description,
 		DisableSliceFlagSeparator: true,
 	}
-	flags := map[string]bool{"dry-run": true, "body": true, "force": true, "help": true, "json": true, "api-key": true, "base-url": true, "profile": true}
+	flags := map[string]bool{"dry-run": true, "body": true, "force": true, "help": true, "json": true, "api-key": true, "base-url": true, "profile": true, "version": true, "exact-timestamps": true, "h": true, "v": true}
 	for _, parameter := range operation.Parameters {
 		name := ParameterName(parameter)
 		if parameter.Location == "path" && name != "merchant-code" {
@@ -91,11 +88,24 @@ func command(name string, operation apicommands.Operation) *cli.Command {
 		}
 	}
 	cmd.ArgsUsage = strings.Join(args, " ")
+	var fields []apicommands.Parameter
 	if operation.RequestBody != nil {
+		fields = availableBodyFields(operation.RequestBody, flags)
+		for _, field := range fields {
+			if field.Required && field.Name != "merchant_code" {
+				field.Description = strings.TrimSpace(field.Description + " Required when using individual body flags.")
+			}
+			// A complete --body satisfies every field requirement.
+			field.Required = false
+			cmd.Flags = append(cmd.Flags, parameterFlag(field, ParameterName(field)))
+		}
 		cmd.Flags = append(cmd.Flags, &cli.StringFlag{
-			Name: "body", Usage: "JSON request body. Use @FILE to read a file or @- to read stdin.",
-			Required: operation.RequestBody.Required,
+			Name: "body", Usage: "Full JSON request body. Use @FILE to read a file or @- to read stdin.",
+			Required: operation.RequestBody.Required && len(fields) == 0,
 		})
+	}
+	cmd.Action = func(ctx context.Context, cmd *cli.Command) error {
+		return run(ctx, cmd, operation, fields)
 	}
 	cmd.Flags = append(cmd.Flags, &cli.BoolFlag{Name: "dry-run", Usage: "Preview the HTTP request without sending it."})
 	if requiresConfirmation(operation) {

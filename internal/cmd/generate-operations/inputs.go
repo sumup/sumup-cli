@@ -118,6 +118,9 @@ func (document *openAPIDocument) parseRequestBody(raw json.RawMessage) (requestB
 			shape["$defs"] = defs
 		}
 	}
+	if shape, ok := root.(map[string]any); ok {
+		result.Fields = bodyFlags(shape)
+	}
 	result.JSONSchema, err = json.Marshal(root)
 	return result, err
 }

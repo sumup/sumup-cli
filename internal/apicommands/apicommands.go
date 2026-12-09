@@ -33,6 +33,7 @@ type RequestBody struct {
 	Required    bool            `json:"required"`
 	Description string          `json:"description,omitempty"`
 	JSONSchema  json.RawMessage `json:"json_schema,omitempty"`
+	Fields      []Parameter     `json:"-"`
 }
 
 // Operation describes one SDK method generated from an OpenAPI operation.

@@ -27,12 +27,12 @@ import (
 	"github.com/sumup/sumup-cli/internal/display"
 )
 
-func run(ctx context.Context, cmd *cli.Command, operation apicommands.Operation) error {
+func run(ctx context.Context, cmd *cli.Command, operation apicommands.Operation, fields []apicommands.Parameter) error {
 	appCtx, err := app.GetAppContext(cmd)
 	if err != nil {
 		return err
 	}
-	req, err := buildRequest(ctx, cmd, operation, appCtx.BaseURL)
+	req, err := buildRequest(ctx, cmd, operation, fields, appCtx.BaseURL)
 	if err != nil {
 		return err
 	}
@@ -128,7 +128,7 @@ func responseError(resp *http.Response) error {
 	return errors.New(status)
 }
 
-func buildRequest(ctx context.Context, cmd *cli.Command, operation apicommands.Operation, base string) (*http.Request, error) {
+func buildRequest(ctx context.Context, cmd *cli.Command, operation apicommands.Operation, fields []apicommands.Parameter, base string) (*http.Request, error) {
 	target, err := url.Parse(base)
 	if err != nil || target.Host == "" || (target.Scheme != "https" && target.Scheme != "http") || target.User != nil || target.RawQuery != "" || target.ForceQuery || target.Fragment != "" {
 		return nil, errors.New("--base-url must be an HTTP(S) URL without credentials, query, or fragment")
@@ -202,12 +202,12 @@ func buildRequest(ctx context.Context, cmd *cli.Command, operation apicommands.O
 	}
 	target.RawQuery = query.Encode()
 
+	data, err := requestBody(cmd, operation, fields)
+	if err != nil {
+		return nil, err
+	}
 	var body io.Reader
-	if cmd.IsSet("body") {
-		data, err := readBody(cmd.Root().Reader, cmd.String("body"))
-		if err != nil {
-			return nil, err
-		}
+	if data != nil {
 		body = bytes.NewReader(data)
 		header.Set("Content-Type", "application/json")
 	}
