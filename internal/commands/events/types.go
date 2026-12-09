@@ -9,15 +9,6 @@ import (
 	"github.com/sumup/sumup-cli/internal/display"
 )
 
-// NewCommand returns the webhook events command group.
-func NewCommand() *cli.Command {
-	return &cli.Command{
-		Name:     "events",
-		Usage:    "Discover webhook events.",
-		Commands: []*cli.Command{newTypesCommand()},
-	}
-}
-
 func newTypesCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "types",
