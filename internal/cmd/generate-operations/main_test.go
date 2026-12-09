@@ -84,6 +84,7 @@ func TestParseOperations(t *testing.T) {
 			Schema:      "WidgetRequest",
 			Required:    true,
 			Description: "Widget input",
+			Fields:      []parameter{{Name: "name", Location: "body", Type: "string"}},
 			JSONSchema:  json.RawMessage(`{"$defs":{"WidgetRequest":{"properties":{"children":{"items":{"$ref":"#/$defs/WidgetRequest"},"type":"array"},"name":{"type":"string"}},"type":"object"}},"$ref":"#/$defs/WidgetRequest"}`),
 		},
 	}, operations[0])

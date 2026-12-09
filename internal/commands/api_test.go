@@ -64,6 +64,46 @@ func TestGeneratedCommands(t *testing.T) {
 		require.Zero(t, code, errOut)
 	})
 
+	t.Run("maps simple flags to JSON body fields", func(t *testing.T) {
+		transport(t, func(req *http.Request) (*http.Response, error) {
+			data, err := io.ReadAll(req.Body)
+			assert.NoError(t, err)
+			assert.Equal(t, "application/json", req.Header.Get("Content-Type"))
+			switch {
+			case strings.HasSuffix(req.URL.Path, "/checkouts"):
+				assert.Equal(t, `{"amount":19.990,"checkout_reference":"order-123","currency":"EUR","merchant_code":"MTEST"}`, string(data))
+			case strings.HasSuffix(req.URL.Path, "/members"):
+				assert.JSONEq(t, `{"email":"user@example.test","is_managed_user":false,"roles":["role1","role2"]}`, string(data))
+			default:
+				t.Errorf("unexpected API path %s", req.URL.Path)
+			}
+			return respond(http.StatusOK, "application/json", "{}"), nil
+		})
+
+		code, _, errOut := run("", "checkouts", "create", "--checkout-reference", "order-123", "--currency", "EUR", "--amount", "19.990")
+		require.Zero(t, code, errOut)
+		code, _, errOut = run("", "members", "create", "--email", "user@example.test", "--is-managed-user=false", "--roles", "role1", "--roles", "role2")
+		require.Zero(t, code, errOut)
+	})
+
+	t.Run("rejects incomplete or mixed body input before sending", func(t *testing.T) {
+		transport(t, func(*http.Request) (*http.Response, error) {
+			t.Error("invalid input reached the transport")
+			return respond(http.StatusBadRequest, "application/json", "{}"), nil
+		})
+		code, _, errOut := run("", "checkouts", "create", "--checkout-reference", "order-123")
+		assert.NotZero(t, code)
+		assert.Contains(t, errOut, "provide --amount or use --body")
+
+		code, _, errOut = run("", "checkouts", "create", "--body", "{}", "--amount", "10")
+		assert.NotZero(t, code)
+		assert.Contains(t, errOut, "cannot combine --body with --amount")
+
+		code, _, errOut = run("", "readers", "checkout", "reader_42")
+		assert.NotZero(t, code)
+		assert.Contains(t, errOut, `Required flag "body" not set`)
+	})
+
 	t.Run("reads JSON from stdin and confirms destructive operations", func(t *testing.T) {
 		calls := 0
 		transport(t, func(req *http.Request) (*http.Response, error) {
