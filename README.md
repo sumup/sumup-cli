@@ -143,6 +143,15 @@ Deletes, refunds, and reader checkout terminations prompt for confirmation in
 an interactive terminal. Pass `--force` when you intend to run one of these
 commands in a script.
 
+## Discover Webhook Event Types
+
+List webhook event names from the CLI release's OpenAPI specification. The
+command works offline and writes JSON to stdout.
+
+```bash
+sumup events types
+```
+
 ## Use Output in Scripts
 
 API commands write JSON to stdout by default. Plain-text API responses such as

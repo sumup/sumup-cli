@@ -92,7 +92,17 @@ func TestParseOperations(t *testing.T) {
 func TestRenderCatalog(t *testing.T) {
 	t.Parallel()
 
-	generated, err := renderCatalog("1.2.3", "v4.5.6", []byte("spec"), []operation{{
+	spec := []byte(`{
+		"info":{"version":"1.2.3"},
+		"webhooks":{
+			"widgets.updated":{"post":{"operationId":"UpdateEvent","description":"Widget updated","x-object-type":"widget"}},
+			"widgets.created":{"post":{"operationId":"CreateEvent","description":"Widget created","x-object-type":"widget"}}
+		}
+	}`)
+	document, _, err := parseOperations(spec)
+	require.NoError(t, err)
+
+	generated, err := renderCatalog(document, "v4.5.6", spec, []operation{{
 		ID:          "ListWidgets",
 		Client:      "Widgets",
 		SDKMethod:   "List",
@@ -108,6 +118,10 @@ func TestRenderCatalog(t *testing.T) {
 	assert.Regexp(t, `ID:\s+"ListWidgets"`, output)
 	assert.Regexp(t, `SDKMethod:\s+"List"`, output)
 	assert.Contains(t, output, `Description: "Returns every widget."`)
+	assert.Contains(t, output, `var EventTypes = []EventType{
+	{Name: "widgets.created", Description: "Widget created", ObjectType: "widget"},
+	{Name: "widgets.updated", Description: "Widget updated", ObjectType: "widget"},
+}`)
 	assert.True(t, strings.HasSuffix(output, "}\n"))
 }
 

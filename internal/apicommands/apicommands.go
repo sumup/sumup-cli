@@ -52,6 +52,13 @@ type Operation struct {
 	RequestBody  *RequestBody
 }
 
+// EventType describes a webhook documented in the pinned OpenAPI spec.
+type EventType struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	ObjectType  string `json:"object_type,omitempty"`
+}
+
 // Lookup returns the generated operation with the given OpenAPI operation ID.
 func Lookup(operationID string) (Operation, bool) {
 	for _, operation := range Operations {
