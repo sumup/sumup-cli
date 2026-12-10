@@ -2,7 +2,6 @@ package display
 
 import (
 	"bytes"
-	"regexp"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -29,12 +28,10 @@ func TestHighlightJSON(t *testing.T) {
   "number": -1.90e+6,
   "flags": [true, false, null]
 }`
-	styled := highlightJSON(data)
-
-	assert.Contains(t, styled, jsonKey.Render(`"escaped\"key"`)+" : ")
-	assert.Contains(t, styled, jsonString.Render(`"\"10\":false"`))
-	assert.Contains(t, styled, jsonNumber.Render("-1.90e+6"))
-	assert.Contains(t, styled, jsonLiteral.Render("false"))
-	assert.Contains(t, styled, jsonLiteral.Render("null"))
-	assert.Equal(t, data, regexp.MustCompile(`\x1b\[[0-9;]*m`).ReplaceAllString(styled, ""))
+	const want = "{\n" +
+		"  \x1b[1;34m\"escaped\\\"key\"\x1b[m : \x1b[32m\"\\\"10\\\":false\"\x1b[m,\n" +
+		"  \x1b[1;34m\"number\"\x1b[m: -1.90e+6,\n" +
+		"  \x1b[1;34m\"flags\"\x1b[m: [true, false, \x1b[90mnull\x1b[m]\n" +
+		"}"
+	assert.Equal(t, want, highlightJSON(data))
 }
