@@ -68,7 +68,7 @@ func command(name string, operation apicommands.Operation) *cli.Command {
 		Description:               operation.Description,
 		DisableSliceFlagSeparator: true,
 	}
-	flags := map[string]bool{"dry-run": true, "body": true, "force": true, "help": true, "json": true, "api-key": true, "base-url": true, "profile": true, "version": true, "exact-timestamps": true, "h": true, "v": true}
+	flags := map[string]bool{"dry-run": true, "body": true, "force": true, "help": true, "json": true, "quiet": true, "api-key": true, "base-url": true, "profile": true, "version": true, "exact-timestamps": true, "h": true, "v": true}
 	for _, parameter := range operation.Parameters {
 		name := ParameterName(parameter)
 		if parameter.Location == "path" && name != "merchant-code" {

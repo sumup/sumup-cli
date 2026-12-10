@@ -45,6 +45,10 @@ func NewRoot(stdin io.Reader, stdout, stderr io.Writer) *cli.Command {
 				Usage: "Output local command results as JSON. API commands always output JSON.",
 			},
 			&cli.BoolFlag{
+				Name:  "quiet",
+				Usage: "Suppress routine notices and success messages.",
+			},
+			&cli.BoolFlag{
 				Name:   "exact-timestamps",
 				Hidden: true,
 			},

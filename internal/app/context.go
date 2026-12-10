@@ -51,6 +51,14 @@ func GetAppContext(cmd *cli.Command) (*Context, error) {
 	return appCtx, nil
 }
 
+// NoticeWriter returns the destination for routine notices and success messages.
+func NoticeWriter(cmd *cli.Command) io.Writer {
+	if cmd.Bool("quiet") {
+		return io.Discard
+	}
+	return cmd.Root().ErrWriter
+}
+
 const merchantCodeEnv = "SUMUP_MERCHANT_CODE"
 
 // MerchantFlag defines the merchant override accepted by resource commands.
