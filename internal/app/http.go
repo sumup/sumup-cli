@@ -37,6 +37,10 @@ func (c *Context) Send(req *http.Request) (*http.Response, error) {
 		return nil, errors.New("set SUMUP_API_KEY or configure an auth profile before calling the API")
 	}
 	req.Header.Set("Authorization", "Bearer "+c.apiKey)
+	return send(req)
+}
+
+func send(req *http.Request) (*http.Response, error) {
 	req.Header.Set("User-Agent", "sumup-cli/"+buildinfo.Short())
 	client := *http.DefaultClient
 	client.Timeout = 45 * time.Second
@@ -59,6 +63,15 @@ func (c *Context) Send(req *http.Request) (*http.Response, error) {
 
 // GetJSON reads a JSON response for a workflow that needs individual fields.
 func (c *Context) GetJSON(ctx context.Context, path string, query url.Values, value any) error {
+	return c.getJSON(ctx, path, query, value, c.Send)
+}
+
+// GetPublicJSON reads a JSON response without sending credentials.
+func (c *Context) GetPublicJSON(ctx context.Context, path string, query url.Values, value any) error {
+	return c.getJSON(ctx, path, query, value, send)
+}
+
+func (c *Context) getJSON(ctx context.Context, path string, query url.Values, value any, request func(*http.Request) (*http.Response, error)) error {
 	target, err := c.RequestURL(path)
 	if err != nil {
 		return err
@@ -69,7 +82,7 @@ func (c *Context) GetJSON(ctx context.Context, path string, query url.Values, va
 		return err
 	}
 	req.Header.Set("Accept", "application/json, application/problem+json")
-	resp, err := c.Send(req)
+	resp, err := request(req)
 	if err != nil {
 		return err
 	}

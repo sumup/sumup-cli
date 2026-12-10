@@ -1,79 +1,80 @@
-package commands
+package commands_test
 
 import (
+	"bytes"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/sumup/sumup-cli/internal/commands"
 )
 
-func TestSearchDocsIndex(t *testing.T) {
-	t.Parallel()
+func TestDocsSearch(t *testing.T) {
+	configDir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", configDir)
+	t.Setenv("APPDATA", configDir)
 
-	const bundle = `# SumUp Developer
+	for _, tc := range []struct {
+		name       string
+		apiKey     string
+		status     int
+		body       string
+		wantOutput string
+		wantError  string
+	}{
+		{
+			name:       "keeps service order and the CLI result shape without sending a configured credential",
+			apiKey:     "test-key",
+			status:     http.StatusOK,
+			body:       `{"results":[{"title":"Testing","url":"https://developer.sumup.com/testing/","excerpt":"Use a sandbox merchant."},{"title":"Checkouts","url":"https://developer.sumup.com/checkouts/","excerpt":"Create a checkout."}]}`,
+			wantOutput: `[{"title":"Testing","url":"https://developer.sumup.com/testing/","description":"Use a sandbox merchant."},{"title":"Checkouts","url":"https://developer.sumup.com/checkouts/","description":"Create a checkout."}]`,
+		},
+		{
+			name:       "returns an empty array without a credential",
+			status:     http.StatusOK,
+			body:       `{"results":[]}`,
+			wantOutput: `[]`,
+		},
+		{
+			name:      "reports an unavailable search service",
+			status:    http.StatusServiceUnavailable,
+			body:      `{"title":"Service Unavailable"}`,
+			wantError: "HTTP 503",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				assert.Equal(t, http.MethodGet, req.Method)
+				assert.Equal(t, "/prefix/v0.1/docs/search", req.URL.Path)
+				assert.Equal(t, "Can I test € & card payments?", req.URL.Query().Get("q"))
+				assert.Equal(t, "2", req.URL.Query().Get("limit"))
+				assert.Empty(t, req.Header.Get("Authorization"))
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tc.status)
+				_, err := io.WriteString(w, tc.body)
+				assert.NoError(t, err)
+			}))
+			t.Cleanup(server.Close)
 
-> Documentation for developers.
+			var out, diagnostics bytes.Buffer
+			args := []string{"sumup", "--base-url", server.URL + "/prefix", "--api-key=" + tc.apiKey,
+				"docs", "search", "--limit", "2", "Can I test", "€ & card payments?"}
+			code := commands.Run(t.Context(), args, strings.NewReader(""), &out, &diagnostics)
+			if tc.wantError != "" {
+				require.NotZero(t, code)
+				assert.Empty(t, out.String())
+				assert.Contains(t, diagnostics.String(), tc.wantError)
+				return
+			}
 
-Index: https://developer.sumup.com/llms.txt
-
-# Test checkouts
-
-> Use a sandbox merchant
-> to test your payments.
-
-Source: https://developer.sumup.com/testing/ · Markdown: https://developer.sumup.com/testing/index.md
-
-Text with a word that only appears in a page body: squirrel.
-
-# Test cards
-
-> Sample cards.
-
-Source: https://developer.sumup.com/test-cards/
-`
-
-	t.Run("returns ranked metadata and honors the result limit", func(t *testing.T) {
-		t.Parallel()
-		pages, err := searchDocsIndex(t.Context(), docsClient(t, http.StatusOK, bundle), searchWords("test sandbox checkout"), 1)
-		require.NoError(t, err)
-		require.Len(t, pages, 1)
-		assert.Equal(t, "Test checkouts", pages[0].Title)
-		assert.Equal(t, "Use a sandbox merchant to test your payments.", pages[0].Description)
-		assert.Equal(t, "https://developer.sumup.com/testing/index.md", pages[0].URL)
-	})
-
-	t.Run("searches metadata only", func(t *testing.T) {
-		t.Parallel()
-		pages, err := searchDocsIndex(t.Context(), docsClient(t, http.StatusOK, bundle), searchWords("squirrel"), 5)
-		require.NoError(t, err)
-		assert.NotNil(t, pages)
-		assert.Empty(t, pages)
-	})
-
-	t.Run("reports an unavailable or incompatible documentation index", func(t *testing.T) {
-		t.Parallel()
-		_, err := searchDocsIndex(t.Context(), docsClient(t, http.StatusServiceUnavailable, ""), searchWords("sandbox"), 5)
-		require.ErrorContains(t, err, "HTTP 503")
-		_, err = searchDocsIndex(t.Context(), docsClient(t, http.StatusOK, "# SumUp Developer\n\n## Sections\n"), searchWords("sandbox"), 5)
-		require.ErrorContains(t, err, "no page metadata")
-	})
-}
-
-type docsRoundTrip func(*http.Request) (*http.Response, error)
-
-func (transport docsRoundTrip) RoundTrip(req *http.Request) (*http.Response, error) {
-	return transport(req)
-}
-
-func docsClient(t *testing.T, status int, body string) *http.Client {
-	t.Helper()
-	return &http.Client{Transport: docsRoundTrip(func(req *http.Request) (*http.Response, error) {
-		assert.Equal(t, docsBundleURL, req.URL.String())
-		assert.Equal(t, http.MethodGet, req.Method)
-		assert.Empty(t, req.Header.Get("Authorization"))
-		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body))}, nil
-	})}
+			require.Zero(t, code, diagnostics.String())
+			assert.JSONEq(t, tc.wantOutput, out.String())
+			assert.Empty(t, diagnostics.String())
+		})
+	}
 }
