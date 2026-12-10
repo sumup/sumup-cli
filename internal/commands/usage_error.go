@@ -8,6 +8,7 @@ import (
 )
 
 func configureUsageErrors(cmd *cli.Command) {
+	cmd.Suggest = true
 	cmd.OnUsageError = printUsageError
 	for _, child := range cmd.Commands {
 		configureUsageErrors(child)
