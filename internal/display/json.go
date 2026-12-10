@@ -14,12 +14,12 @@ import (
 )
 
 var (
-	jsonToken = regexp.MustCompile(`"(?:[^"\\]|\\.)*"(?:[ \t\r\n]*:)?|-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|true|false|null`)
+	jsonToken = regexp.MustCompile(`"(?:[^"\\]|\\.)*"(?:[ \t\r\n]*:)?|null`)
 
-	jsonKey     = lipgloss.NewStyle().Foreground(lipgloss.Color("6"))
-	jsonString  = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
-	jsonNumber  = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
-	jsonLiteral = lipgloss.NewStyle().Foreground(lipgloss.Color("5"))
+	// Use jq's default token colors and leave numbers and booleans in the terminal foreground.
+	jsonKey    = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Blue)
+	jsonString = lipgloss.NewStyle().Foreground(lipgloss.Green)
+	jsonNull   = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack)
 )
 
 // PrintJSON renders the value as pretty JSON.
@@ -53,17 +53,13 @@ func printJSON(w io.Writer, data string) error {
 // original whitespace, escape sequences, and punctuation.
 func highlightJSON(data string) string {
 	return jsonToken.ReplaceAllStringFunc(data, func(token string) string {
-		switch token[0] {
-		case '"':
-			if token[len(token)-1] == ':' {
-				end := strings.LastIndexByte(token, '"') + 1
-				return jsonKey.Render(token[:end]) + token[end:]
-			}
-			return jsonString.Render(token)
-		case 't', 'f', 'n':
-			return jsonLiteral.Render(token)
-		default:
-			return jsonNumber.Render(token)
+		if token == "null" {
+			return jsonNull.Render(token)
 		}
+		if token[len(token)-1] == ':' {
+			end := strings.LastIndexByte(token, '"') + 1
+			return jsonKey.Render(token[:end]) + token[end:]
+		}
+		return jsonString.Render(token)
 	})
 }
