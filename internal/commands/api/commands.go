@@ -1,11 +1,9 @@
 package api
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"strings"
-	"unicode"
 
 	"github.com/urfave/cli/v3"
 
@@ -13,22 +11,13 @@ import (
 	"github.com/sumup/sumup-cli/internal/app"
 )
 
-// Command paths that predate the OpenAPI naming convention.
-var commandPaths = map[string]string{
-	"CreateApplePaySession":       "checkouts apple-pay-session",
-	"GetPaymentMethods":           "checkouts payment-methods",
-	"ListPaymentInstruments":      "customers payment-instruments list",
-	"DeactivatePaymentInstrument": "customers payment-instruments deactivate",
-	"ListPersons":                 "merchants persons list",
-	"GetPerson":                   "merchants persons get",
-	"CreateReader":                "readers add",
-	"GetReaderStatus":             "readers status",
-	"CreateReaderCheckout":        "readers checkout",
-	"CreateGoReaderCheckout":      "readers go-checkout",
-	"CreateReaderTerminate":       "readers terminate",
-	"GetReaderSettings":           "readers settings get",
-	"UpdateReaderSettings":        "readers settings update",
-	"GetReaderCheckout":           "readers get-checkout",
+// Alternate spellings for existing commands whose namespace is unchanged.
+var legacyCommandAliases = map[string]string{
+	"CreateApplePaySession":  "apple-pay-session",
+	"GetPaymentMethods":      "payment-methods",
+	"CreateReader":           "add",
+	"GetReaderStatus":        "status",
+	"CreateGoReaderCheckout": "go-checkout",
 }
 
 // Commands constructs the public API command tree from the generated catalog.
@@ -38,8 +27,7 @@ func Commands() []*cli.Command {
 		if operation.Unsupported {
 			continue
 		}
-		path := cmp.Or(commandPaths[operation.ID], kebab(operation.Resource)+" "+kebab(operation.MethodName))
-		names := strings.Fields(path)
+		names := operation.CommandPath
 		parent := root
 		for _, name := range names[:len(names)-1] {
 			group := parent.Command(name)
@@ -67,6 +55,9 @@ func command(name string, operation apicommands.Operation) *cli.Command {
 		Usage:                     operation.Summary,
 		Description:               operation.Description,
 		DisableSliceFlagSeparator: true,
+	}
+	if alias := legacyCommandAliases[operation.ID]; alias != "" {
+		cmd.Aliases = []string{alias}
 	}
 	flags := map[string]bool{"dry-run": true, "body": true, "force": true, "help": true, "json": true, "quiet": true, "api-key": true, "base-url": true, "profile": true, "version": true, "exact-timestamps": true, "h": true, "v": true}
 	for _, parameter := range operation.Parameters {
@@ -149,17 +140,6 @@ func PathInputs(operation apicommands.Operation) []string {
 		}
 	}
 	return names
-}
-
-func kebab(name string) string {
-	var result strings.Builder
-	for i, char := range name {
-		if unicode.IsUpper(char) && i > 0 {
-			result.WriteByte('-')
-		}
-		result.WriteRune(unicode.ToLower(char))
-	}
-	return result.String()
 }
 
 func requiresConfirmation(operation apicommands.Operation) bool {

@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -13,10 +14,13 @@ import (
 )
 
 func TestGetMerchantCode(t *testing.T) {
+	t.Setenv("SUMUP_MERCHANT_CODE", "")
+	require.NoError(t, os.Unsetenv("SUMUP_MERCHANT_CODE"))
+
 	t.Run("prefers flag value over stored config", func(t *testing.T) {
 		tempDir := t.TempDir()
 		t.Setenv("XDG_CONFIG_HOME", tempDir)
-		t.Setenv("HOME", tempDir)
+		t.Setenv("APPDATA", tempDir)
 		require.NoError(t, config.SetCurrentMerchantCode("MCONFIG"))
 
 		got, err := runGetMerchantCode(t, []string{"sumup", "--merchant-code", "MFLAG"})
@@ -27,7 +31,7 @@ func TestGetMerchantCode(t *testing.T) {
 	t.Run("falls back to the saved merchant", func(t *testing.T) {
 		tempDir := t.TempDir()
 		t.Setenv("XDG_CONFIG_HOME", tempDir)
-		t.Setenv("HOME", tempDir)
+		t.Setenv("APPDATA", tempDir)
 		require.NoError(t, config.SetCurrentMerchantCode("MCONFIG"))
 
 		got, err := runGetMerchantCode(t, []string{"sumup"})
@@ -38,23 +42,21 @@ func TestGetMerchantCode(t *testing.T) {
 	t.Run("returns helpful error when no merchant code is available", func(t *testing.T) {
 		tempDir := t.TempDir()
 		t.Setenv("XDG_CONFIG_HOME", tempDir)
-		t.Setenv("HOME", tempDir)
+		t.Setenv("APPDATA", tempDir)
 
 		got, err := runGetMerchantCode(t, []string{"sumup"})
-		require.Error(t, err)
+		require.ErrorContains(t, err, "merchant code is required")
 		assert.Empty(t, got)
-		assert.ErrorContains(t, err, "merchant code is required")
 	})
 
 	t.Run("rejects explicitly empty merchant-code flag", func(t *testing.T) {
 		tempDir := t.TempDir()
 		t.Setenv("XDG_CONFIG_HOME", tempDir)
-		t.Setenv("HOME", tempDir)
+		t.Setenv("APPDATA", tempDir)
 
 		got, err := runGetMerchantCode(t, []string{"sumup", "--merchant-code", ""})
-		require.Error(t, err)
+		require.ErrorContains(t, err, "merchant code is required")
 		assert.Empty(t, got)
-		assert.ErrorContains(t, err, "merchant code is required")
 	})
 }
 
@@ -73,6 +75,6 @@ func runGetMerchantCode(t *testing.T, args []string) (string, error) {
 			return err
 		},
 	}
-	err := cmd.Run(context.Background(), args)
+	err := cmd.Run(t.Context(), args)
 	return got, err
 }

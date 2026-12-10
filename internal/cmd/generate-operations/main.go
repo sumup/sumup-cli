@@ -29,6 +29,8 @@ type openAPIDocument struct {
 	} `json:"info"`
 	Webhooks   map[string]pathItem   `json:"webhooks"`
 	Paths      map[string]pathItem   `json:"paths"`
+	Tags       []openAPITag          `json:"tags"`
+	TagGroups  []openAPITagGroup     `json:"x-tagGroups"`
 	Security   []securityRequirement `json:"security"`
 	Components struct {
 		Parameters      map[string]json.RawMessage `json:"parameters"`
@@ -100,6 +102,7 @@ type operation struct {
 	ID           string
 	Resource     string
 	MethodName   string
+	CommandPath  []string
 	HTTPMethod   string
 	Path         string
 	Summary      string
@@ -211,6 +214,10 @@ func parseOperations(spec []byte) (*openAPIDocument, []operation, error) {
 			seenOperations[parsed.ID] = true
 			operations = append(operations, parsed)
 		}
+	}
+
+	if err := setCommandPaths(&document, operations); err != nil {
+		return nil, nil, err
 	}
 
 	slices.SortFunc(operations, func(a, b operation) int {
@@ -325,6 +332,9 @@ func renderCatalog(document *openAPIDocument, source string, spec []byte, operat
 		fmt.Fprintf(&output, "\t\tID: %q,\n", operation.ID)
 		fmt.Fprintf(&output, "\t\tResource: %q,\n", operation.Resource)
 		fmt.Fprintf(&output, "\t\tMethodName: %q,\n", operation.MethodName)
+		if len(operation.CommandPath) > 0 {
+			fmt.Fprintf(&output, "\t\tCommandPath: %#v,\n", operation.CommandPath)
+		}
 		fmt.Fprintf(&output, "\t\tHTTPMethod: %q,\n", operation.HTTPMethod)
 		fmt.Fprintf(&output, "\t\tPath: %q,\n", operation.Path)
 		fmt.Fprintf(&output, "\t\tSummary: %q,\n", operation.Summary)

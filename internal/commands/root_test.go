@@ -17,11 +17,8 @@ import (
 )
 
 func TestNewRoot(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", dir)
-	t.Setenv("APPDATA", dir)
-
 	t.Run("reports command status to the injected error stream", func(t *testing.T) {
+		isolateCommandConfig(t)
 		var stdout, stderr bytes.Buffer
 		input := strings.NewReader("")
 		root := commands.NewRoot(input, &stdout, &stderr)
@@ -33,6 +30,7 @@ func TestNewRoot(t *testing.T) {
 	})
 
 	t.Run("quiet suppresses acknowledgements and preserves results", func(t *testing.T) {
+		isolateCommandConfig(t)
 		var stdout, stderr bytes.Buffer
 		root := commands.NewRoot(strings.NewReader(""), &stdout, &stderr)
 
@@ -49,6 +47,7 @@ func TestNewRoot(t *testing.T) {
 	})
 
 	t.Run("uses the same merchant for context and resource commands", func(t *testing.T) {
+		isolateCommandConfig(t)
 		t.Setenv("SUMUP_MERCHANT_CODE", " MENV ")
 		require.NoError(t, config.SetCurrentMerchantCode("MSAVED"))
 		for _, scenario := range []struct {
@@ -79,10 +78,34 @@ func TestNewRoot(t *testing.T) {
 }
 
 func TestRun(t *testing.T) {
+	t.Run("shows a quick start and keeps detailed help available", func(t *testing.T) {
+		isolateCommandConfig(t)
+		var stdout, stderr bytes.Buffer
+		run := func(args ...string) string {
+			stdout.Reset()
+			stderr.Reset()
+			require.Zero(t, commands.Run(t.Context(), append([]string{"sumup"}, args...), nil, &stdout, &stderr), stderr.String())
+			assert.Empty(t, stderr.String())
+			return stdout.String()
+		}
+		quickStart := run()
+		assert.Contains(t, quickStart, "sumup auth status")
+		assert.Contains(t, quickStart, "https://developer.sumup.com/")
+		assert.NotContains(t, quickStart, "GLOBAL OPTIONS:")
+
+		index := run("--help")
+		assert.Contains(t, index, "API resources:")
+		assert.Contains(t, index, "Webhooks:")
+		assert.Contains(t, index, "GLOBAL OPTIONS:")
+
+		operation := run("checkouts", "create", "--help")
+		assert.Contains(t, operation, "POST /v0.1/checkouts")
+		assert.Contains(t, operation, "EXAMPLE (BASH):\n   sumup checkouts create")
+		assert.Contains(t, operation, "     --dry-run\n\nOPTIONS:")
+	})
+
 	t.Run("keeps local commands available despite a malformed merchant config", func(t *testing.T) {
-		dir := t.TempDir()
-		t.Setenv("XDG_CONFIG_HOME", dir)
-		t.Setenv("APPDATA", dir)
+		dir := isolateCommandConfig(t)
 		t.Setenv("SUMUP_MERCHANT_CODE", "")
 		require.NoError(t, os.Unsetenv("SUMUP_MERCHANT_CODE"))
 		require.NoError(t, os.Mkdir(filepath.Join(dir, "sumup"), 0o700))
@@ -105,7 +128,7 @@ func TestRun(t *testing.T) {
 	})
 
 	t.Run("routes usage errors and framework exit codes through injected streams", func(t *testing.T) {
-		t.Parallel()
+		isolateCommandConfig(t)
 		var stdout, stderr bytes.Buffer
 		run := func(args ...string) int {
 			stdout.Reset()
@@ -115,7 +138,14 @@ func TestRun(t *testing.T) {
 		require.Equal(t, 1, run("context", "get", "--unknown"))
 		assert.Empty(t, stdout.String())
 		assert.Equal(t, 1, strings.Count(stderr.String(), "flag provided but not defined"))
-		assert.Contains(t, stderr.String(), "Show the effective merchant")
+		assert.Contains(t, stderr.String(), "Run 'sumup context get --help' for usage")
+		assert.NotContains(t, stderr.String(), "Did you mean")
+		assert.NotContains(t, stderr.String(), "GLOBAL OPTIONS:")
+
+		require.Equal(t, 1, run("checkouts", "create", "--curreny", "EUR"))
+		assert.Empty(t, stdout.String())
+		assert.Contains(t, stderr.String(), "Did you mean --currency?")
+		assert.Contains(t, stderr.String(), "Run 'sumup checkouts create --help' for usage")
 
 		require.Equal(t, 3, run("membres"))
 		assert.Empty(t, stdout.String())
@@ -125,6 +155,23 @@ func TestRun(t *testing.T) {
 		assert.Empty(t, stdout.String())
 		assert.Contains(t, stderr.String(), "No help topic for 'lsit'. list")
 	})
+}
+
+func isolateCommandConfig(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	t.Setenv("APPDATA", dir)
+	return dir
+}
+
+func useHTTPTransport(t *testing.T, transport http.RoundTripper) {
+	t.Helper()
+	original := http.DefaultClient
+	client := *original
+	client.Transport = transport
+	http.DefaultClient = &client
+	t.Cleanup(func() { http.DefaultClient = original })
 }
 
 type roundTripFunc func(*http.Request) (*http.Response, error)

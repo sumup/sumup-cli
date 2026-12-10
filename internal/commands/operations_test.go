@@ -17,7 +17,8 @@ func TestCommandsCoverOpenAPICatalog(t *testing.T) {
 
 	apiGroups := make(map[string]struct{})
 	for _, operation := range apicommands.Operations {
-		apiGroups[strings.ToLower(operation.Resource)] = struct{}{}
+		require.NotEmpty(t, operation.CommandPath, operation.ID)
+		apiGroups[operation.CommandPath[0]] = struct{}{}
 	}
 
 	commandsByOperation := make(map[string][]string)
@@ -47,7 +48,9 @@ func TestCommandsCoverOpenAPICatalog(t *testing.T) {
 		}
 		if !ok {
 			missing = append(missing, operation.Resource+"."+operation.MethodName+" ("+operation.ID+")")
+			continue
 		}
+		assert.Contains(t, paths, strings.Join(operation.CommandPath, " "), operation.ID)
 	}
 	slices.Sort(missing)
 	slices.Sort(exposedUnsupported)

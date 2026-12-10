@@ -14,9 +14,7 @@ import (
 )
 
 func TestGeneratedCommands(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", dir)
-	t.Setenv("APPDATA", dir)
+	isolateCommandConfig(t)
 	t.Setenv("SUMUP_MERCHANT_CODE", "MTEST")
 	t.Setenv("SUMUP_API_KEY", "fake-test-key")
 
@@ -28,9 +26,7 @@ func TestGeneratedCommands(t *testing.T) {
 	}
 	transport := func(t *testing.T, handler roundTripFunc) {
 		t.Helper()
-		previous := http.DefaultClient
-		http.DefaultClient = &http.Client{Transport: handler}
-		t.Cleanup(func() { http.DefaultClient = previous })
+		useHTTPTransport(t, handler)
 	}
 	respond := func(status int, contentType, body string) *http.Response {
 		return &http.Response{
@@ -86,6 +82,16 @@ func TestGeneratedCommands(t *testing.T) {
 		require.Zero(t, code, errOut)
 	})
 
+	t.Run("resolves reader checkout commands under the reader resource", func(t *testing.T) {
+		code, out, errOut := run("", "readers", "checkout", "create", "reader_42", "--body", "{}", "--dry-run")
+		require.Zero(t, code, errOut)
+		assert.JSONEq(t, `{"method":"POST","url":"https://api.test/prefix/v0.1/merchants/MTEST/readers/reader_42/checkout","body":"<redacted>"}`, out)
+
+		code, out, errOut = run("", "readers", "checkout", "get", "reader_42", "checkout_123", "--dry-run")
+		require.Zero(t, code, errOut)
+		assert.JSONEq(t, `{"method":"GET","url":"https://api.test/prefix/v0.1/merchants/MTEST/readers/reader_42/checkout/checkout_123"}`, out)
+	})
+
 	t.Run("rejects incomplete or mixed body input before sending", func(t *testing.T) {
 		transport(t, func(*http.Request) (*http.Response, error) {
 			t.Error("invalid input reached the transport")
@@ -99,7 +105,7 @@ func TestGeneratedCommands(t *testing.T) {
 		assert.NotZero(t, code)
 		assert.Contains(t, errOut, "cannot combine --body with --amount")
 
-		code, _, errOut = run("", "readers", "checkout", "reader_42")
+		code, _, errOut = run("", "readers", "checkout", "create", "reader_42")
 		assert.NotZero(t, code)
 		assert.Contains(t, errOut, `Required flag "body" not set`)
 	})
@@ -150,13 +156,47 @@ func TestGeneratedCommands(t *testing.T) {
 
 	t.Run("reports API problem summaries on stderr", func(t *testing.T) {
 		transport(t, func(*http.Request) (*http.Response, error) {
-			return respond(http.StatusBadRequest, "application/problem+json", `{"title":"Invalid amount","detail":"private input","error_code":"validation","param":"amount"}`), nil
+			return respond(http.StatusBadRequest, "application/problem+json", `{"title":"Invalid amount","detail":"Amount must be positive.","error_code":"validation","param":"amount"}`), nil
 		})
 		code, out, errOut := run("", "checkouts", "create", "--body", "{}")
 		assert.NotZero(t, code)
 		assert.Empty(t, out)
-		assert.Contains(t, errOut, "HTTP 400 Bad Request: Invalid amount, validation, amount")
-		assert.NotContains(t, errOut, "private input")
+		assert.Equal(t, "[validation] Invalid amount\nAmount must be positive.\nParameter: amount\nHTTP 400 Bad Request · POST /prefix/v0.1/checkouts\n", errOut)
+	})
+
+	t.Run("redacts the configured credential from a legacy error message", func(t *testing.T) {
+		transport(t, func(*http.Request) (*http.Response, error) {
+			return respond(http.StatusUnauthorized, "application/json", `{"error_message":"Invalid credential fake-test-key\u001b[0m"}`), nil
+		})
+		code, out, errOut := run("", "checkouts", "get", "checkout-demo")
+		assert.Equal(t, 1, code)
+		assert.Empty(t, out)
+		assert.Contains(t, errOut, "Invalid credential [redacted]")
+		assert.Contains(t, errOut, "HTTP 401 Unauthorized · GET /prefix/v0.1/checkouts/checkout-demo")
+		assert.NotContains(t, errOut, "fake-test-key")
+		assert.NotContains(t, errOut, "\x1b")
+	})
+
+	t.Run("prints a gateway text error with echoed request secrets redacted", func(t *testing.T) {
+		transport(t, func(*http.Request) (*http.Response, error) {
+			return respond(http.StatusBadGateway, "text/plain; charset=utf-8", "Upstream rejected token fixture-body-token\n"), nil
+		})
+		code, out, errOut := run(`{"token":"fixture-body-token"}`, "checkouts", "create", "--body", "@-")
+		assert.Equal(t, 1, code)
+		assert.Empty(t, out)
+		assert.Equal(t, "Upstream rejected token [redacted]\nHTTP 502 Bad Gateway · POST /prefix/v0.1/checkouts\n", errOut)
+	})
+
+	t.Run("redacts the payment token from the path and response detail", func(t *testing.T) {
+		transport(t, func(*http.Request) (*http.Response, error) {
+			return respond(http.StatusNotFound, "application/problem+json", `{"title":"Invalid payment instrument","detail":"Token fixture-token was not found."}`), nil
+		})
+		code, out, errOut := run("", "customers", "payment-instruments", "deactivate", "customer%123", "fixture-token", "--force")
+		assert.Equal(t, 1, code)
+		assert.Empty(t, out)
+		assert.Contains(t, errOut, "Token [redacted] was not found.")
+		assert.Contains(t, errOut, "HTTP 404 Not Found · DELETE /prefix/v0.1/customers/customer%25123/payment-instruments/%3Credacted%3E")
+		assert.NotContains(t, errOut, "fixture-token")
 	})
 
 	t.Run("writes declared plain text responses to stdout", func(t *testing.T) {
