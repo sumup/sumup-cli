@@ -189,6 +189,10 @@ API commands write JSON to stdout by default. Plain-text API responses such as
 payout CSV are written as received. Responses without a body leave stdout
 empty. Diagnostics go to stderr, and failures exit with a nonzero status.
 
+Use `--quiet` to suppress routine notices and success messages, such as a
+confirmation for each forwarded event. Results, prompts, warnings, and errors
+are still printed.
+
 JSON output is syntax-highlighted in a terminal. Pipes and files receive
 plain JSON. Set `NO_COLOR=1` for plain output in a terminal.
 

@@ -21,6 +21,16 @@ import (
 )
 
 func TestEventsListen(t *testing.T) {
+	t.Run("shows routine notices", func(t *testing.T) {
+		testEventsListen(t, false)
+	})
+	t.Run("quiet keeps event output and warnings", func(t *testing.T) {
+		testEventsListen(t, true)
+	})
+}
+
+func testEventsListen(t *testing.T, quiet bool) {
+	t.Helper()
 	t.Setenv("SUMUP_API_KEY", "test-key")
 	t.Setenv("SUMUP_MERCHANT_CODE", "M123ABCD")
 	dir := t.TempDir()
@@ -54,7 +64,7 @@ func TestEventsListen(t *testing.T) {
 			_ = conn.Close(websocket.StatusTryAgainLater, "try again later")
 			return
 		}
-		<-streamCtx.Done()
+		_ = conn.Close(websocket.StatusPolicyViolation, "stream ended")
 	}))
 	defer stream.Close()
 
@@ -84,17 +94,20 @@ func TestEventsListen(t *testing.T) {
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
-		cancel()
 	}))
 	defer handler.Close()
 
 	var stdout, stderr bytes.Buffer
-	code := commands.Run(ctx, []string{
+	args := []string{
 		"sumup", "events", "listen",
 		"--events", "members.created,members.deleted", "--forward-to", handler.URL + "/webhooks",
-	}, nil, &stdout, &stderr)
+	}
+	if quiet {
+		args = append(args, "--quiet")
+	}
+	code := commands.Run(ctx, args, nil, &stdout, &stderr)
 
-	require.Zero(t, code, stderr.String())
+	require.Equal(t, 1, code, stderr.String())
 	assert.EqualValues(t, 2, connections.Load())
 	assert.EqualValues(t, 2, deliveries.Load())
 	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
@@ -104,6 +117,14 @@ func TestEventsListen(t *testing.T) {
 	}
 	assert.Contains(t, stderr.String(), "handler returned HTTP 400")
 	assert.Contains(t, stderr.String(), "Events may have been missed")
+	assert.Contains(t, stderr.String(), "stream ended")
+	if quiet {
+		assert.NotContains(t, stderr.String(), "Listening for live events")
+		assert.NotContains(t, stderr.String(), "Forwarded event")
+	} else {
+		assert.Contains(t, stderr.String(), "Listening for live events")
+		assert.Contains(t, stderr.String(), "Forwarded event (HTTP 204)")
+	}
 }
 
 func TestEventsListenRejectsUnauthorizedCredential(t *testing.T) {

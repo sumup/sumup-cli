@@ -3,6 +3,7 @@ package context
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/url"
 	"strings"
 
@@ -64,13 +65,14 @@ func setContext(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
+	notices := app.NoticeWriter(cmd)
 
 	if cmd.IsSet("merchant-code") {
 		merchantCode := strings.TrimSpace(cmd.String("merchant-code"))
 		if merchantCode == "" {
 			return fmt.Errorf("--merchant-code cannot be empty")
 		}
-		return saveContext(appCtx, merchantCode, merchantCode)
+		return saveContext(notices, merchantCode, merchantCode)
 	}
 
 	if appCtx.JSONOutput {
@@ -82,7 +84,7 @@ func setContext(ctx context.Context, cmd *cli.Command) error {
 		return fmt.Errorf("provide --merchant-code when running context set without a terminal")
 	}
 
-	if err := message.Notify(appCtx.StatusOutput, "Fetching your sumup..."); err != nil {
+	if err := message.Notify(notices, "Fetching your sumup..."); err != nil {
 		return err
 	}
 
@@ -105,7 +107,7 @@ func setContext(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	label := fmt.Sprintf("%s (%s)", selected.Resource.Name, merchantCode)
-	return saveContext(appCtx, merchantCode, label)
+	return saveContext(notices, merchantCode, label)
 }
 
 func isTerminal(stream any) bool {
@@ -113,12 +115,12 @@ func isTerminal(stream any) bool {
 	return ok && term.IsTerminal(int(file.Fd()))
 }
 
-func saveContext(appCtx *app.Context, merchantCode, label string) error {
+func saveContext(notices io.Writer, merchantCode, label string) error {
 	if err := config.SetCurrentMerchantCode(merchantCode); err != nil {
 		return fmt.Errorf("save merchant context: %w", err)
 	}
 
-	return message.Success(appCtx.StatusOutput, "Merchant context set to: %s", label)
+	return message.Success(notices, "Merchant context set to: %s", label)
 }
 
 type merchantContext struct {
@@ -182,14 +184,9 @@ func getContext(ctx context.Context, cmd *cli.Command) error {
 }
 
 func unsetContext(_ context.Context, cmd *cli.Command) error {
-	appCtx, err := app.GetAppContext(cmd)
-	if err != nil {
-		return err
-	}
-
 	if err := config.SetCurrentMerchantCode(""); err != nil {
 		return fmt.Errorf("unset merchant context: %w", err)
 	}
 
-	return message.Success(appCtx.StatusOutput, "Merchant context unset.")
+	return message.Success(app.NoticeWriter(cmd), "Merchant context unset.")
 }

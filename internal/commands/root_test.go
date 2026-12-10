@@ -32,6 +32,22 @@ func TestNewRoot(t *testing.T) {
 		assert.Contains(t, stderr.String(), "MSAVED")
 	})
 
+	t.Run("quiet suppresses acknowledgements and preserves results", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		root := commands.NewRoot(strings.NewReader(""), &stdout, &stderr)
+
+		require.NoError(t, root.Run(t.Context(), []string{"sumup", "--quiet", "context", "set", "--merchant-code", "MQUIET"}))
+		assert.Empty(t, stdout.String())
+		assert.Empty(t, stderr.String())
+		saved, err := config.GetCurrentMerchantCode()
+		require.NoError(t, err)
+		assert.Equal(t, "MQUIET", saved)
+
+		root = commands.NewRoot(strings.NewReader(""), &stdout, &stderr)
+		require.NoError(t, root.Run(t.Context(), []string{"sumup", "context", "get", "--quiet", "--merchant-code", "MQUIET"}))
+		assert.Contains(t, stderr.String(), "Current merchant context: MQUIET")
+	})
+
 	t.Run("uses the same merchant for context and resource commands", func(t *testing.T) {
 		t.Setenv("SUMUP_MERCHANT_CODE", " MENV ")
 		require.NoError(t, config.SetCurrentMerchantCode("MSAVED"))

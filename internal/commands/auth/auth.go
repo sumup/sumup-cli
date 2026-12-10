@@ -96,7 +96,7 @@ func setProfile(_ context.Context, cmd *cli.Command) error {
 	if err := cfg.Save(); err != nil {
 		return err
 	}
-	return message.Success(cmd.Root().ErrWriter, "Saved profile %s.", name)
+	return message.Success(app.NoticeWriter(cmd), "Saved profile %s.", name)
 }
 
 func listProfiles(_ context.Context, cmd *cli.Command) error {
@@ -135,7 +135,7 @@ func useProfile(_ context.Context, cmd *cli.Command) error {
 	if err := cfg.Save(); err != nil {
 		return err
 	}
-	return message.Success(cmd.Root().ErrWriter, "Active profile set to %s.", name)
+	return message.Success(app.NoticeWriter(cmd), "Active profile set to %s.", name)
 }
 
 func unsetProfile(_ context.Context, cmd *cli.Command) error {
@@ -153,7 +153,7 @@ func unsetProfile(_ context.Context, cmd *cli.Command) error {
 	if err := cfg.Save(); err != nil {
 		return err
 	}
-	return message.Success(cmd.Root().ErrWriter, "Default profile cleared.")
+	return message.Success(app.NoticeWriter(cmd), "Default profile cleared.")
 }
 
 func deleteProfile(_ context.Context, cmd *cli.Command) error {
@@ -175,7 +175,7 @@ func deleteProfile(_ context.Context, cmd *cli.Command) error {
 	if err := cfg.Save(); err != nil {
 		return err
 	}
-	return message.Success(cmd.Root().ErrWriter, "Deleted profile %s.", name)
+	return message.Success(app.NoticeWriter(cmd), "Deleted profile %s.", name)
 }
 
 func profileName(cmd *cli.Command) (string, error) {

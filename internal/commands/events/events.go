@@ -82,6 +82,7 @@ func listen(ctx context.Context, cmd *cli.Command) error {
 	listener := eventListener{
 		output:     appCtx.Output,
 		status:     appCtx.StatusOutput,
+		notices:    app.NoticeWriter(cmd),
 		forward:    forward,
 		httpClient: &http.Client{Timeout: 3 * time.Second, CheckRedirect: refuseRedirect},
 	}
@@ -132,6 +133,7 @@ func refuseRedirect(*http.Request, []*http.Request) error {
 type eventListener struct {
 	output     io.Writer
 	status     io.Writer
+	notices    io.Writer
 	forward    *url.URL
 	httpClient *http.Client
 }
@@ -171,7 +173,7 @@ func (l *eventListener) stream(ctx context.Context, endpoint string, options *we
 	if kind != websocket.MessageText || json.Unmarshal(data, &ready) != nil || ready.Version != 1 || ready.Type != "ready" {
 		return false, errors.New("expected a version 1 ready frame from the event stream")
 	}
-	_ = message.Notify(l.status, "Listening for live events. Press Ctrl-C to stop.")
+	_ = message.Notify(l.notices, "Listening for live events. Press Ctrl-C to stop.")
 
 	for {
 		kind, data, err := conn.Read(ctx)
@@ -210,6 +212,6 @@ func (l *eventListener) post(ctx context.Context, event json.RawMessage) error {
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("handler returned HTTP %d", resp.StatusCode)
 	}
-	_ = message.Success(l.status, "Forwarded event (HTTP %d).", resp.StatusCode)
+	_ = message.Success(l.notices, "Forwarded event (HTTP %d).", resp.StatusCode)
 	return nil
 }
