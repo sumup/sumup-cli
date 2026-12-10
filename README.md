@@ -78,13 +78,14 @@ sumup schema transactions refund
 
 Both commands work offline and write JSON to stdout.
 
-Search titles and descriptions in the public SumUp developer documentation index:
+Search the public SumUp developer documentation by keyword or question:
 
 ```bash
 sumup docs search "sandbox checkout"
 ```
 
-Results are JSON and include the page title, description, and URL.
+No API key is required. Each JSON result includes the page title and URL, with
+a matching excerpt in `description`.
 
 ## Choose a Merchant
 
