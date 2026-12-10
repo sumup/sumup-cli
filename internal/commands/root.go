@@ -21,9 +21,11 @@ func NewRoot(stdin io.Reader, stdout, stderr io.Writer) *cli.Command {
 		ErrWriter:             stderr,
 		Usage:                 "Command line tool for the SumUp API",
 		Version:               buildinfo.Short(),
+		Action:                showQuickStart,
 		EnableShellCompletion: true,
 		ConfigureShellCompletionCommand: func(cmd *cli.Command) {
 			cmd.Hidden = false
+			cmd.Category = "Utilities"
 		},
 		Flags: []cli.Flag{
 			&cli.StringFlag{
@@ -78,7 +80,9 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		return 0
 	}
 
-	if err.Error() != "" {
+	if apiErr, ok := errors.AsType[*app.APIError](err); ok {
+		_ = printAPIError(root.ErrWriter, err, apiErr)
+	} else if err.Error() != "" {
 		_ = message.Error(root.ErrWriter, "%v", err)
 	}
 	if exitErr, ok := errors.AsType[cli.ExitCoder](err); ok {

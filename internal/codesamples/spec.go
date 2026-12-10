@@ -396,8 +396,7 @@ func (document *openAPIDocument) objectFromSchema(schema *specSchema, seen map[*
 }
 
 func (example operationExample) parameter(name, location string) *parameter {
-	for i := len(example.parameters) - 1; i >= 0; i-- {
-		parameter := example.parameters[i]
+	for _, parameter := range slices.Backward(example.parameters) {
 		if parameter.Name == name && parameter.Location == location {
 			return parameter
 		}

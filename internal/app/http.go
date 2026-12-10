@@ -5,12 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/sumup/sumup-cli/internal/buildinfo"
 )
@@ -31,16 +29,17 @@ func (c *Context) RequestURL(path string) (*url.URL, error) {
 	return target, nil
 }
 
-// Send performs an authenticated API request. The caller closes successful responses.
-func (c *Context) Send(req *http.Request) (*http.Response, error) {
+// Send performs an authenticated API request. It uses the route template to identify sensitive path parameters.
+// The caller closes successful responses.
+func (c *Context) Send(req *http.Request, route string) (*http.Response, error) {
 	if c.apiKey == "" {
 		return nil, errors.New("set SUMUP_API_KEY or configure an auth profile before calling the API")
 	}
 	req.Header.Set("Authorization", "Bearer "+c.apiKey)
-	return send(req)
+	return send(req, route)
 }
 
-func send(req *http.Request) (*http.Response, error) {
+func send(req *http.Request, route string) (*http.Response, error) {
 	req.Header.Set("User-Agent", "sumup-cli/"+buildinfo.Short())
 	client := *http.DefaultClient
 	client.Timeout = 45 * time.Second
@@ -58,20 +57,20 @@ func send(req *http.Request) (*http.Response, error) {
 		return resp, nil
 	}
 	defer func() { _ = resp.Body.Close() }()
-	return nil, responseError(resp)
+	return nil, responseError(resp, req, route)
 }
 
 // GetJSON reads a JSON response for a workflow that needs individual fields.
 func (c *Context) GetJSON(ctx context.Context, path string, query url.Values, value any) error {
-	return c.getJSON(ctx, path, query, value, c.Send)
+	return c.getJSON(ctx, path, query, value, true)
 }
 
-// GetPublicJSON reads a JSON response without sending credentials.
+// GetPublicJSON reads a JSON response from a static route without sending credentials.
 func (c *Context) GetPublicJSON(ctx context.Context, path string, query url.Values, value any) error {
-	return c.getJSON(ctx, path, query, value, send)
+	return c.getJSON(ctx, path, query, value, false)
 }
 
-func (c *Context) getJSON(ctx context.Context, path string, query url.Values, value any, request func(*http.Request) (*http.Response, error)) error {
+func (c *Context) getJSON(ctx context.Context, path string, query url.Values, value any, authenticated bool) error {
 	target, err := c.RequestURL(path)
 	if err != nil {
 		return err
@@ -82,7 +81,12 @@ func (c *Context) getJSON(ctx context.Context, path string, query url.Values, va
 		return err
 	}
 	req.Header.Set("Accept", "application/json, application/problem+json")
-	resp, err := request(req)
+	var resp *http.Response
+	if authenticated {
+		resp, err = c.Send(req, "")
+	} else {
+		resp, err = send(req, "")
+	}
 	if err != nil {
 		return err
 	}
@@ -91,33 +95,4 @@ func (c *Context) getJSON(ctx context.Context, path string, query url.Values, va
 		return fmt.Errorf("decode API response: %w", err)
 	}
 	return nil
-}
-
-func responseError(resp *http.Response) error {
-	status := fmt.Sprintf("SumUp API returned HTTP %d %s", resp.StatusCode, http.StatusText(resp.StatusCode))
-	// Use documented summary fields. Free-form details can echo request data.
-	var problem struct {
-		Title string `json:"title"`
-		Code  string `json:"error_code"`
-		Param string `json:"param"`
-	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<10)).Decode(&problem); err != nil {
-		return errors.New(status)
-	}
-	var summaries []string
-	for _, value := range []string{problem.Title, problem.Code, problem.Param} {
-		clean := strings.TrimSpace(strings.Map(func(r rune) rune {
-			if !unicode.IsPrint(r) {
-				return ' '
-			}
-			return r
-		}, value))
-		if clean != "" {
-			summaries = append(summaries, clean)
-		}
-	}
-	if len(summaries) > 0 {
-		return fmt.Errorf("%s: %s", status, strings.Join(summaries, ", "))
-	}
-	return errors.New(status)
 }

@@ -34,11 +34,12 @@ func run(ctx context.Context, cmd *cli.Command, operation apicommands.Operation,
 		return err
 	}
 	if cmd.Bool("dry-run") {
+		safeURL, _ := app.RedactRequestURL(req.URL, operation.Path)
 		preview := struct {
 			Method string `json:"method"`
 			URL    string `json:"url"`
 			Body   string `json:"body,omitempty"`
-		}{Method: req.Method, URL: previewURL(req.URL, operation)}
+		}{Method: req.Method, URL: safeURL.String()}
 		if req.ContentLength > 0 {
 			preview.Body = "<redacted>"
 		}
@@ -50,7 +51,7 @@ func run(ctx context.Context, cmd *cli.Command, operation apicommands.Operation,
 		}
 	}
 
-	resp, err := appCtx.Send(req)
+	resp, err := appCtx.Send(req, operation.Path)
 	if err != nil {
 		return err
 	}
@@ -208,24 +209,6 @@ func readBody(input io.Reader, value string) ([]byte, error) {
 		return nil, errors.New("--body must contain one valid JSON value")
 	}
 	return data, nil
-}
-
-func previewURL(target *url.URL, operation apicommands.Operation) string {
-	safe := *target
-	if operation.ID == "DeactivatePaymentInstrument" {
-		// The stored payment token is the final path parameter.
-		prefix := target.EscapedPath()[:strings.LastIndex(target.EscapedPath(), "/")+1]
-		safe.RawPath = prefix + url.PathEscape("<redacted>")
-		safe.Path, _ = url.PathUnescape(safe.RawPath)
-	}
-	query := safe.Query()
-	for _, name := range []string{"email", "users[]"} {
-		if query.Has(name) {
-			query.Set(name, "<redacted>")
-		}
-	}
-	safe.RawQuery = query.Encode()
-	return safe.String()
 }
 
 func confirm(cmd *cli.Command, req *http.Request) error {

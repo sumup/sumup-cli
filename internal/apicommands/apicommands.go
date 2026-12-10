@@ -9,8 +9,16 @@ import (
 )
 
 //go:generate go run ../cmd/generate-operations -out catalog.gen.go
+//go:generate go run ../cmd/generate-samples --cli-version dev --help-examples --out examples.gen.go
 
 const operationIDMetadataKey = "sumup.openapi.operation-id"
+
+var helpExamples map[string]string
+
+// HelpExample returns the generated Bash example for an operation, if available.
+func HelpExample(operationID string) string {
+	return helpExamples[operationID]
+}
 
 // Parameter describes an OpenAPI operation parameter.
 type Parameter struct {
@@ -40,6 +48,7 @@ type Operation struct {
 	ID           string
 	Resource     string
 	MethodName   string
+	CommandPath  []string
 	HTTPMethod   string
 	Path         string
 	Summary      string

@@ -17,9 +17,7 @@ import (
 )
 
 func TestAuthProfiles(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", dir)
-	t.Setenv("APPDATA", dir)
+	dir := isolateCommandConfig(t)
 	t.Setenv("SUMUP_SANDBOX_API_KEY", "fake-sandbox-key")
 	t.Setenv("SUMUP_LIVE_API_KEY", "fake-live-key")
 	for _, name := range []string{"SUMUP_API_KEY", "SUMUP_MERCHANT_CODE"} {
@@ -56,12 +54,10 @@ func TestAuthProfiles(t *testing.T) {
 
 	t.Run("uses the credential and merchant chosen for an API request", func(t *testing.T) {
 		var request *http.Request
-		previous := http.DefaultClient
-		http.DefaultClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		useHTTPTransport(t, roundTripFunc(func(r *http.Request) (*http.Response, error) {
 			request = r
 			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("{}"))}, nil
-		})}
-		t.Cleanup(func() { http.DefaultClient = previous })
+		}))
 
 		run(t, "--profile", "live", "--json", "merchants", "get")
 		require.NotNil(t, request)

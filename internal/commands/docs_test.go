@@ -15,10 +15,6 @@ import (
 )
 
 func TestDocsSearch(t *testing.T) {
-	configDir := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", configDir)
-	t.Setenv("APPDATA", configDir)
-
 	for _, tc := range []struct {
 		name       string
 		apiKey     string
@@ -48,6 +44,7 @@ func TestDocsSearch(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			isolateCommandConfig(t)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 				assert.Equal(t, http.MethodGet, req.Method)
 				assert.Equal(t, "/prefix/v0.1/docs/search", req.URL.Path)
@@ -74,6 +71,65 @@ func TestDocsSearch(t *testing.T) {
 
 			require.Zero(t, code, diagnostics.String())
 			assert.JSONEq(t, tc.wantOutput, out.String())
+			assert.Empty(t, diagnostics.String())
+		})
+	}
+}
+
+func TestDocsRead(t *testing.T) {
+	for _, scenario := range []struct {
+		name      string
+		page      string
+		requests  []string
+		wantError string
+	}{
+		{
+			name:     "reads a portal URL as Markdown",
+			page:     "https://developer.sumup.com/start/#setup",
+			requests: []string{"/start.md"},
+		},
+		{
+			name:     "falls back to the directory index",
+			page:     "/checkout/",
+			requests: []string{"/checkout.md", "/checkout/index.md"},
+		},
+		{
+			name:      "rejects a URL outside the portal",
+			page:      "https://example.com/start",
+			wantError: "on developer.sumup.com",
+		},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			isolateCommandConfig(t)
+			var paths []string
+			useHTTPTransport(t, roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				assert.Equal(t, http.MethodGet, req.Method)
+				assert.Equal(t, "developer.sumup.com", req.URL.Host)
+				assert.Equal(t, "text/markdown", req.Header.Get("Accept"))
+				assert.Empty(t, req.Header.Get("Authorization"))
+				paths = append(paths, req.URL.Path)
+				if req.URL.Path == "/checkout.md" {
+					return &http.Response{StatusCode: http.StatusNotFound, Body: http.NoBody}, nil
+				}
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Header:     http.Header{"Content-Type": {"text/markdown; charset=utf-8"}},
+					Body:       io.NopCloser(strings.NewReader("# Getting started\n")),
+				}, nil
+			}))
+
+			var out, diagnostics bytes.Buffer
+			args := []string{"sumup", "--api-key=test-key", "docs", "read", scenario.page}
+			code := commands.Run(t.Context(), args, nil, &out, &diagnostics)
+			assert.Equal(t, scenario.requests, paths)
+			if scenario.wantError != "" {
+				require.Equal(t, 1, code)
+				assert.Empty(t, out.String())
+				assert.Contains(t, diagnostics.String(), scenario.wantError)
+				return
+			}
+			require.Zero(t, code, diagnostics.String())
+			assert.Equal(t, "# Getting started\n", out.String())
 			assert.Empty(t, diagnostics.String())
 		})
 	}

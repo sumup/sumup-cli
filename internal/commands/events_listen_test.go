@@ -27,15 +27,35 @@ func TestEventsListen(t *testing.T) {
 	t.Run("quiet keeps event output and warnings", func(t *testing.T) {
 		testEventsListen(t, true)
 	})
+	t.Run("rejects an unauthorized credential", func(t *testing.T) {
+		isolateCommandConfig(t)
+		useHTTPTransport(t, roundTripFunc(func(request *http.Request) (*http.Response, error) {
+			assert.Empty(t, request.URL.RawQuery)
+			return &http.Response{
+				StatusCode: http.StatusUnauthorized,
+				Status:     "401 Unauthorized",
+				Body:       io.NopCloser(strings.NewReader("")),
+			}, nil
+		}))
+
+		var stdout, stderr bytes.Buffer
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		code := commands.Run(ctx, []string{
+			"sumup", "--api-key", "test-key", "events", "listen", "--merchant-code", "M123ABCD",
+		}, nil, &stdout, &stderr)
+		require.NotZero(t, code)
+		assert.Contains(t, stderr.String(), "HTTP 401")
+		assert.NotContains(t, stderr.String(), "Reconnecting")
+		assert.Empty(t, stdout.String())
+	})
 }
 
 func testEventsListen(t *testing.T, quiet bool) {
 	t.Helper()
 	t.Setenv("SUMUP_API_KEY", "test-key")
 	t.Setenv("SUMUP_MERCHANT_CODE", "M123ABCD")
-	dir := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", dir)
-	t.Setenv("APPDATA", dir)
+	isolateCommandConfig(t)
 
 	const event = `{"id": "event_123", "type": "members.created", "extra": {"available": true}}`
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -66,11 +86,11 @@ func testEventsListen(t *testing.T, quiet bool) {
 		}
 		_ = conn.Close(websocket.StatusPolicyViolation, "stream ended")
 	}))
-	defer stream.Close()
+	t.Cleanup(stream.Close)
 
 	testURL, err := url.Parse(stream.URL)
 	require.NoError(t, err)
-	setSocketTransport(t, func(request *http.Request) (*http.Response, error) {
+	useHTTPTransport(t, roundTripFunc(func(request *http.Request) (*http.Response, error) {
 		assert.Equal(t, "https", request.URL.Scheme)
 		assert.Equal(t, "socket.sumup.com", request.URL.Host)
 		routed := request.Clone(request.Context())
@@ -78,7 +98,7 @@ func testEventsListen(t *testing.T, quiet bool) {
 		routed.URL.Host = testURL.Host
 		routed.Host = testURL.Host
 		return http.DefaultTransport.RoundTrip(routed)
-	})
+	}))
 
 	var deliveries atomic.Int32
 	handler := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -95,7 +115,7 @@ func testEventsListen(t *testing.T, quiet bool) {
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
-	defer handler.Close()
+	t.Cleanup(handler.Close)
 
 	var stdout, stderr bytes.Buffer
 	args := []string{
@@ -125,36 +145,4 @@ func testEventsListen(t *testing.T, quiet bool) {
 		assert.Contains(t, stderr.String(), "Listening for live events")
 		assert.Contains(t, stderr.String(), "Forwarded event (HTTP 204)")
 	}
-}
-
-func TestEventsListenRejectsUnauthorizedCredential(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", dir)
-	t.Setenv("APPDATA", dir)
-	setSocketTransport(t, func(request *http.Request) (*http.Response, error) {
-		assert.Empty(t, request.URL.RawQuery)
-		return &http.Response{
-			StatusCode: http.StatusUnauthorized,
-			Status:     "401 Unauthorized",
-			Body:       io.NopCloser(strings.NewReader("")),
-		}, nil
-	})
-
-	var stdout, stderr bytes.Buffer
-	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
-	defer cancel()
-	code := commands.Run(ctx, []string{
-		"sumup", "--api-key", "test-key", "events", "listen", "--merchant-code", "M123ABCD",
-	}, nil, &stdout, &stderr)
-	require.NotZero(t, code)
-	assert.Contains(t, stderr.String(), "HTTP 401")
-	assert.NotContains(t, stderr.String(), "Reconnecting")
-	assert.Empty(t, stdout.String())
-}
-
-func setSocketTransport(t *testing.T, transport roundTripFunc) {
-	t.Helper()
-	previous := http.DefaultClient
-	http.DefaultClient = &http.Client{Transport: transport}
-	t.Cleanup(func() { http.DefaultClient = previous })
 }

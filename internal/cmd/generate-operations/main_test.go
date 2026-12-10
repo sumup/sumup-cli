@@ -69,6 +69,7 @@ func TestParseOperations(t *testing.T) {
 		ID:           "CreateWidget",
 		Resource:     "Widgets",
 		MethodName:   "CreateWidget",
+		CommandPath:  []string{"widgets", "create-widget"},
 		HTTPMethod:   "POST",
 		Path:         "/widgets/{widget_id}",
 		Summary:      "Create a widget",
@@ -88,6 +89,58 @@ func TestParseOperations(t *testing.T) {
 			JSONSchema:  json.RawMessage(`{"$defs":{"WidgetRequest":{"properties":{"children":{"items":{"$ref":"#/$defs/WidgetRequest"},"type":"array"},"name":{"type":"string"}},"type":"object"}},"$ref":"#/$defs/WidgetRequest"}`),
 		},
 	}, operations[0])
+}
+
+func TestParseOperationsCommandPaths(t *testing.T) {
+	t.Parallel()
+
+	const spec = `{
+		"info":{"version":"1.0.0"},
+		"tags":[
+			{"name":"Terminals"},
+			{"name":"TerminalPayments","x-displayName":"Payments"},
+			{"name":"PaymentReceipts","x-displayName":"Receipts"}
+		],
+		"x-tagGroups":[
+			{"name":"Documentation","tags":["Terminals"]},
+			{"name":"Terminals","tags":["TerminalPayments"]},
+			{"name":"TerminalPayments","tags":["PaymentReceipts"]}
+		],
+		"paths":{
+			"/terminals/{terminal_id}/payment":{
+				"post":{"operationId":"CreatePayment","tags":["TerminalPayments"],"x-codegen":{"method_name":"create"}}
+			},
+			"/terminals/{terminal_id}/cancel":{
+				"post":{"operationId":"CancelPayment","tags":["TerminalPayments"],"x-codegen":{"method_name":"cancel"}}
+			},
+			"/terminals/{terminal_id}/payment/{payment_id}/receipt":{
+				"get":{"operationId":"GetReceipt","tags":["PaymentReceipts"],"x-codegen":{"method_name":"get"}}
+			},
+			"/widgets/{widget_id}/attachments":{
+				"get":{"operationId":"ListWidgetAttachments","tags":["Widgets"],"x-codegen":{"method_name":"list_attachments"}}
+			},
+			"/widgets/{widget_id}/attachments/{attachment_id}":{
+				"delete":{"operationId":"DeleteWidgetAttachment","tags":["Widgets"],"x-codegen":{"method_name":"delete_attachment"}}
+			},
+			"/widgets/{widget_id}/status":{
+				"get":{"operationId":"GetWidgetStatus","tags":["Widgets"],"x-codegen":{"method_name":"get_status"}}
+			}
+		}
+	}`
+	_, operations, err := parseOperations([]byte(spec))
+	require.NoError(t, err)
+	paths := make(map[string][]string, len(operations))
+	for _, operation := range operations {
+		paths[operation.ID] = operation.CommandPath
+	}
+	assert.Equal(t, map[string][]string{
+		"CreatePayment":          {"terminals", "payment", "create"},
+		"CancelPayment":          {"terminals", "payment", "cancel"},
+		"GetReceipt":             {"terminals", "payment", "receipt", "get"},
+		"ListWidgetAttachments":  {"widgets", "attachments", "list"},
+		"DeleteWidgetAttachment": {"widgets", "attachments", "delete"},
+		"GetWidgetStatus":        {"widgets", "get-status"},
+	}, paths)
 }
 
 func TestRenderCatalog(t *testing.T) {

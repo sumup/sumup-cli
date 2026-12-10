@@ -122,15 +122,15 @@ an array field. Use `--help` or `sumup schema` to see the available flags.
 
 ```bash
 sumup checkouts create --merchant-code M123 --checkout-reference order-123 --amount 19.99 --currency EUR
-sumup readers add --merchant-code M123 --pairing-code ABCDEF --name "Front counter"
-sumup readers checkout reader_42 --merchant-code M123 --body @reader-checkout.json
+sumup readers create --merchant-code M123 --pairing-code ABCDEF --name "Front counter"
+sumup readers checkout create reader_42 --merchant-code M123 --body @reader-checkout.json
 sumup tokens create --merchant-code M123 --actions checkout
 ```
 
 Use a unique checkout reference for each payment. For a SumUp Go reader, use
-`readers go-checkout` with a unique `client_transaction_id` for each payment.
+`readers create-go-checkout` with a unique `client_transaction_id` for each payment.
 Reuse that ID when retrying the same payment. Find the request shape with
-`sumup schema readers go-checkout`.
+`sumup schema readers create-go-checkout`.
 
 Use `--body` for a complete JSON payload, including nested fields. It accepts
 inline JSON, `@path/to/request.json`, or `@-` (stdin). Use a file or stdin for
@@ -166,7 +166,7 @@ sumup events types
 
 Use a SumUp bearer credential that can read events for the selected merchant.
 The CLI connects to the SumUp socket gateway and prints one JSON object per
-line.
+line, with or without `--json`.
 
 ```bash
 sumup events listen
@@ -182,7 +182,8 @@ sumup events listen --events members.created,members.deleted \
 
 Forwarded POST requests contain the event JSON and are unsigned. The CLI
 reconnects after temporary disconnects and reports possible gaps. The stream
-delivers live events while connected.
+delivers live events while connected. An event type appears in the stream only
+if an active webhook destination on the same merchant subscribes to it.
 
 ## Use Output in Scripts
 

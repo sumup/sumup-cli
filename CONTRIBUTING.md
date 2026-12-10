@@ -42,9 +42,9 @@ The operation and sample generators both use the checked-in
 make generate
 ```
 
-Commit the snapshot and regenerated catalog together. CI checks that the
-catalog is up to date and every supported operation is reachable through
-one command.
+Commit the snapshot, operation catalog, and help examples together. CI checks
+that the generated files are up to date and every supported operation is
+reachable through one command.
 
 ## Developer portal code samples
 

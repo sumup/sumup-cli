@@ -13,7 +13,7 @@ func TestConfig_Save(t *testing.T) {
 	t.Run("persists config that can be loaded back", func(t *testing.T) {
 		tempDir := t.TempDir()
 		t.Setenv("XDG_CONFIG_HOME", tempDir)
-		t.Setenv("HOME", tempDir)
+		t.Setenv("APPDATA", tempDir)
 
 		cfg := &config.Config{CurrentMerchantCode: "M123"}
 
@@ -29,7 +29,7 @@ func TestLoad(t *testing.T) {
 	t.Run("returns empty config when file does not exist", func(t *testing.T) {
 		tempDir := t.TempDir()
 		t.Setenv("XDG_CONFIG_HOME", tempDir)
-		t.Setenv("HOME", tempDir)
+		t.Setenv("APPDATA", tempDir)
 
 		cfg, err := config.Load()
 		require.NoError(t, err)

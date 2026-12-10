@@ -4,19 +4,21 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-
-	"github.com/sumup/sumup-cli/internal/app"
 	"testing"
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/sumup/sumup-cli/internal/app"
 )
 
 func TestModelUpdate(t *testing.T) {
+	t.Parallel()
+
 	t.Run("accepts q in the search field", func(t *testing.T) {
+		t.Parallel()
 		input := textinput.New()
 		input.Focus()
 		picker := model{searching: true, searchInput: input}
@@ -27,6 +29,7 @@ func TestModelUpdate(t *testing.T) {
 	})
 
 	t.Run("ignores stale search results", func(t *testing.T) {
+		t.Parallel()
 		currentItems := []membership{{Resource: membershipResource{ID: "current"}}}
 		m := model{
 			currentLevel:   navigationLevel{memberships: currentItems},
@@ -50,6 +53,7 @@ func TestModelUpdate(t *testing.T) {
 	})
 
 	t.Run("applies active search results", func(t *testing.T) {
+		t.Parallel()
 		m := model{
 			currentLevel:   navigationLevel{},
 			displayed:      nil,
@@ -91,7 +95,8 @@ func TestSearchMemberships(t *testing.T) {
 		ctx:    t.Context(),
 		client: app.NewContext("test-key", server.URL+"/prefix", false, io.Discard, io.Discard),
 	}
-	result := picker.searchMemberships(1, "Coffee & Tea", "org_123", "organization")().(searchResultMsg)
+	result, ok := picker.searchMemberships(1, "Coffee & Tea", "org_123", "organization")().(searchResultMsg)
+	require.True(t, ok)
 	require.NoError(t, result.err)
 	require.Len(t, result.memberships, 1)
 	assert.Equal(t, "M123", result.memberships[0].Resource.ID)
