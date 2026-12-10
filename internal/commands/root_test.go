@@ -101,9 +101,13 @@ func TestRun(t *testing.T) {
 		assert.Equal(t, 1, strings.Count(stderr.String(), "flag provided but not defined"))
 		assert.Contains(t, stderr.String(), "Show the effective merchant")
 
-		require.Equal(t, 3, run("context", "unknown-command"))
+		require.Equal(t, 3, run("membres"))
 		assert.Empty(t, stdout.String())
-		assert.Contains(t, stderr.String(), "No help topic")
+		assert.Contains(t, stderr.String(), "No help topic for 'membres'. members")
+
+		require.Equal(t, 3, run("members", "lsit"))
+		assert.Empty(t, stdout.String())
+		assert.Contains(t, stderr.String(), "No help topic for 'lsit'. list")
 	})
 }
 
