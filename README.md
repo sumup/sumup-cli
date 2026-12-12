@@ -210,23 +210,20 @@ for fields without flags. Read fields from the API response.
 For example, a refund with an empty API response exits successfully with
 empty stdout.
 
-## Shell Completion
+## Set up Shell Completion
 
-Enable command completion for your shell:
+Run the install command for your shell to save its completion script.
 
-```bash
-# bash
-source <(sumup completion bash)
-
-# zsh
-source <(sumup completion zsh)
-
-# fish
-sumup completion fish > ~/.config/fish/completions/sumup.fish
+```sh
+sumup completion fish --install
+sumup completion zsh --install
 ```
 
-Release archives also include completion scripts for bash, zsh, and fish,
-plus a man page at `man/man1/sumup.1.gz`.
+Fish loads the saved script automatically. For zsh, add the printed line to
+`.zshrc` after `compinit` and restart your shell.
+
+For Bash, load `bash-completion` and run `source <(sumup completion bash)`.
+Run `sumup completion --help` for manual setup examples.
 
 ## Contributing
 

@@ -22,9 +22,10 @@ type Profile struct {
 	APIKeyEnv    string `json:"api_key_env"`
 }
 
-// configDir returns the platform-specific configuration directory.
-func configDir() (string, error) {
+// Dir returns the platform-specific SumUp configuration directory.
+func Dir() (string, error) {
 	var baseDir string
+	var err error
 
 	switch runtime.GOOS {
 	case "windows":
@@ -37,13 +38,9 @@ func configDir() (string, error) {
 			baseDir = filepath.Join(baseDir, "AppData", "Roaming")
 		}
 	case "darwin", "linux":
-		baseDir = os.Getenv("XDG_CONFIG_HOME")
-		if baseDir == "" {
-			home, err := os.UserHomeDir()
-			if err != nil {
-				return "", fmt.Errorf("unable to determine home directory: %w", err)
-			}
-			baseDir = filepath.Join(home, ".config")
+		baseDir, err = XDGDir()
+		if err != nil {
+			return "", err
 		}
 	default:
 		return "", fmt.Errorf("unsupported platform: %s", runtime.GOOS)
@@ -52,9 +49,21 @@ func configDir() (string, error) {
 	return filepath.Join(baseDir, "sumup"), nil
 }
 
+// XDGDir returns XDG_CONFIG_HOME or its default under the user's home directory.
+func XDGDir() (string, error) {
+	if dir := os.Getenv("XDG_CONFIG_HOME"); dir != "" {
+		return dir, nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("unable to determine home directory: %w", err)
+	}
+	return filepath.Join(home, ".config"), nil
+}
+
 // configPath returns the path to the configuration file.
 func configPath() (string, error) {
-	dir, err := configDir()
+	dir, err := Dir()
 	if err != nil {
 		return "", err
 	}
