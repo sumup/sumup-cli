@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.11.0](https://github.com/sumup/sumup-cli/compare/v0.10.0...v0.11.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** API commands accept OpenAPI parameters and JSON bodies and write API responses directly to stdout.
+
+### Features
+
+* **cli:** add a quiet mode ([#224](https://github.com/sumup/sumup-cli/issues/224)) ([ab3a1f2](https://github.com/sumup/sumup-cli/commit/ab3a1f220ca47373016a77c01c3b6c42e9a3d7eb))
+* **cli:** add authentication profiles and status ([#214](https://github.com/sumup/sumup-cli/issues/214)) ([797e16e](https://github.com/sumup/sumup-cli/commit/797e16e9df47425c6db4cc94190329246d9f61a5))
+* **cli:** add offline command discovery ([#212](https://github.com/sumup/sumup-cli/issues/212)) ([dee9f32](https://github.com/sumup/sumup-cli/commit/dee9f32b10487c5fcdfada11898efa9c25481494))
+* **cli:** discover and listen to webhook events ([#217](https://github.com/sumup/sumup-cli/issues/217)) ([fe10543](https://github.com/sumup/sumup-cli/commit/fe10543a75a377d1aaad6f594faedff7a0267380))
+* **cli:** generate API commands from OpenAPI ([#216](https://github.com/sumup/sumup-cli/issues/216)) ([c0c3d10](https://github.com/sumup/sumup-cli/commit/c0c3d10af07c0fbea4f32ec559cea0c92c7561e7))
+* **cli:** generate command input metadata from OpenAPI ([#213](https://github.com/sumup/sumup-cli/issues/213)) ([5193a2b](https://github.com/sumup/sumup-cli/commit/5193a2b5bc93d98d25e364a55a6334d2cfc431a0))
+* **cli:** highlight JSON output in terminals ([#221](https://github.com/sumup/sumup-cli/issues/221)) ([0a6bc5b](https://github.com/sumup/sumup-cli/commit/0a6bc5be9211b1097d61ae7ae7673e04a3f7b31d))
+* **cli:** search the public developer documentation index ([#218](https://github.com/sumup/sumup-cli/issues/218)) ([46242f4](https://github.com/sumup/sumup-cli/commit/46242f4b42ecc0d006af64bbbbc9e99f0c650da0))
+* **cli:** suggest commands for typos ([#223](https://github.com/sumup/sumup-cli/issues/223)) ([02a068c](https://github.com/sumup/sumup-cli/commit/02a068caa2e6241a11f05feb48f33e6a2f8248f8))
+* **cli:** use the developer docs search API ([#225](https://github.com/sumup/sumup-cli/issues/225)) ([488f463](https://github.com/sumup/sumup-cli/commit/488f463da5a3684e6f6aaca81d4b263810a9992a))
+* improve styling, structure, cleanup ([#229](https://github.com/sumup/sumup-cli/issues/229)) ([27a1cd0](https://github.com/sumup/sumup-cli/commit/27a1cd02c87bb741bb176d512634c2398e2083e7))
+* shell completions ([#230](https://github.com/sumup/sumup-cli/issues/230)) ([316fc0c](https://github.com/sumup/sumup-cli/commit/316fc0c444c0c44ee24accd6778accd1bc399397))
+
+
+### Bug Fixes
+
+* **cli:** use jq-style terminal colors for JSON ([#222](https://github.com/sumup/sumup-cli/issues/222)) ([229c264](https://github.com/sumup/sumup-cli/commit/229c2647fd08ef6981bf55535f277bb81375b06f))
+
 ## [0.10.0](https://github.com/sumup/sumup-cli/compare/v0.9.0...v0.10.0) (2026-12-05)
 
 
