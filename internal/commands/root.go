@@ -15,18 +15,15 @@ import (
 // NewRoot creates the SumUp command tree with the supplied standard streams.
 func NewRoot(stdin io.Reader, stdout, stderr io.Writer) *cli.Command {
 	root := &cli.Command{
-		Name:                  "sumup",
-		Reader:                stdin,
-		Writer:                stdout,
-		ErrWriter:             stderr,
-		Usage:                 "Command line tool for the SumUp API",
-		Version:               buildinfo.Short(),
-		Action:                showQuickStart,
-		EnableShellCompletion: true,
-		ConfigureShellCompletionCommand: func(cmd *cli.Command) {
-			cmd.Hidden = false
-			cmd.Category = "Utilities"
-		},
+		Name:                            "sumup",
+		Reader:                          stdin,
+		Writer:                          stdout,
+		ErrWriter:                       stderr,
+		Usage:                           "Command line tool for the SumUp API",
+		Version:                         buildinfo.Short(),
+		Action:                          showQuickStart,
+		EnableShellCompletion:           true,
+		ConfigureShellCompletionCommand: configureCompletion,
 		Flags: []cli.Flag{
 			&cli.StringFlag{
 				Name:  "api-key",

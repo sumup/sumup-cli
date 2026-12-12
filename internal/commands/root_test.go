@@ -78,6 +78,46 @@ func TestNewRoot(t *testing.T) {
 }
 
 func TestRun(t *testing.T) {
+	t.Run("installs completion scripts when requested", func(t *testing.T) {
+		for _, tc := range []struct {
+			shell   string
+			folder  string
+			marker  string
+			message string
+		}{
+			{shell: "zsh", folder: "sumup", marker: "#compdef sumup", message: "after compinit"},
+			{shell: "fish", folder: "fish", marker: "function __sumup_perform_completion", message: "Fish loads it automatically"},
+		} {
+			t.Run(tc.shell, func(t *testing.T) {
+				dir := filepath.Join(isolateCommandConfig(t), "shell config")
+				t.Setenv("XDG_CONFIG_HOME", dir)
+				t.Setenv("APPDATA", dir)
+				path := filepath.Join(dir, tc.folder, "completions", "sumup."+tc.shell)
+				var stdout, stderr bytes.Buffer
+				run := func(args ...string) string {
+					stdout.Reset()
+					stderr.Reset()
+					require.Zero(t, commands.Run(t.Context(), append([]string{"sumup", "completion", tc.shell}, args...), nil, &stdout, &stderr), stderr.String())
+					assert.Empty(t, stderr.String())
+					return stdout.String()
+				}
+
+				script := run()
+				require.Contains(t, script, tc.marker)
+				assert.NoFileExists(t, path)
+
+				for range 2 {
+					instructions := run("--install")
+					assert.Contains(t, instructions, path)
+					assert.Contains(t, instructions, tc.message)
+					installed, err := os.ReadFile(path)
+					require.NoError(t, err)
+					assert.Equal(t, script, string(installed))
+				}
+			})
+		}
+	})
+
 	t.Run("shows a quick start and keeps detailed help available", func(t *testing.T) {
 		isolateCommandConfig(t)
 		var stdout, stderr bytes.Buffer
