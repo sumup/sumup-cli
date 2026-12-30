@@ -8,14 +8,6 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
-func configureUsageErrors(cmd *cli.Command) {
-	cmd.Suggest = true
-	cmd.OnUsageError = explainUsageError
-	for _, child := range cmd.Commands {
-		configureUsageErrors(child)
-	}
-}
-
 func explainUsageError(_ context.Context, cmd *cli.Command, err error, _ bool) error {
 	const unknownFlagPrefix = "flag provided but not defined: -"
 	if provided, ok := strings.CutPrefix(err.Error(), unknownFlagPrefix); ok {

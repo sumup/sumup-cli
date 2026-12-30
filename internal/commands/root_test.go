@@ -189,11 +189,11 @@ func TestRun(t *testing.T) {
 
 		require.Equal(t, 3, run("membres"))
 		assert.Empty(t, stdout.String())
-		assert.Contains(t, stderr.String(), "No help topic for 'membres'. members")
+		assert.Contains(t, stderr.String(), `No help topic for 'membres'. Did you mean "members"?`)
 
 		require.Equal(t, 3, run("members", "lsit"))
 		assert.Empty(t, stdout.String())
-		assert.Contains(t, stderr.String(), "No help topic for 'lsit'. list")
+		assert.Contains(t, stderr.String(), `No help topic for 'lsit'. Did you mean "list"?`)
 	})
 }
 

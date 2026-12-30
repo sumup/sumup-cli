@@ -22,6 +22,7 @@ func NewRoot(stdin io.Reader, stdout, stderr io.Writer) *cli.Command {
 		Usage:                           "Command line tool for the SumUp API",
 		Version:                         buildinfo.Short(),
 		Action:                          showQuickStart,
+		OnUsageError:                    explainUsageError,
 		EnableShellCompletion:           true,
 		ConfigureShellCompletionCommand: configureCompletion,
 		Flags: []cli.Flag{
@@ -65,7 +66,10 @@ func NewRoot(stdin io.Reader, stdout, stderr io.Writer) *cli.Command {
 		},
 		Commands: All(),
 	}
-	configureUsageErrors(root)
+	_ = root.Walk(func(cmd *cli.Command) error {
+		cmd.Suggest = true
+		return nil
+	})
 	return root
 }
 
