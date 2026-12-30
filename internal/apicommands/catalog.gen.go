@@ -29,6 +29,7 @@ var Operations = []Operation{
 			{Name: "purpose", Location: "body", Description: "Business purpose of the checkout. Use `CHECKOUT` for a standard payment and `SETUP_RECURRING_PAYMENT` when collecting consent and payment details for future recurring charges.", Type: "string", Format: "", Required: false, Enum: []string{"CHECKOUT", "SETUP_RECURRING_PAYMENT"}},
 			{Name: "redirect_url", Location: "body", Description: "URL where the payer should be sent after a redirect-based payment or SCA flow completes. This is required for [APMs](https://developer.sumup.com/online-payments/apm/introduction) and recommended for card checkouts that may require [3DS](https://developer.sumup.com/online-payments/features/3ds). If it is omitted, the [Payment Widget](https://developer.sumup.com/online-payments/checkouts) can render the challenge in an iframe instead of using a full-page redirect.", Type: "string", Format: "", Required: false},
 			{Name: "return_url", Location: "body", Description: "Optional backend callback URL for checkout status notifications. SumUp sends an HTTP POST with `event_type` and the checkout `id`. Retrieve the checkout to verify its current status before updating your order. See the [webhook guide](https://developer.sumup.com/online-payments/webhooks/) for the payload and response requirements.", Type: "string", Format: "", Required: false},
+			{Name: "valid_until", Location: "body", Description: "Optional expiration timestamp. The checkout must be processed before this moment, otherwise it becomes unusable. If omitted, the checkout does not have an explicit expiry time.", Type: "string", Format: "", Required: false},
 		}},
 	},
 	{
@@ -147,6 +148,7 @@ var Operations = []Operation{
 			{Name: "currency", Location: "body", Description: "Three-letter [ISO 4217](https://en.wikipedia.org/wiki/ISO_4217) currency code of the amount.", Type: "string", Format: "", Required: false, Enum: []string{"BRL", "CHF", "CLP", "COP", "CZK", "DKK", "EUR", "GBP", "HRK", "HUF", "NOK", "PLN", "RON", "SEK", "USD"}},
 			{Name: "customer_id", Location: "body", Description: "Updated merchant-scoped customer identifier associated with the checkout.", Type: "string", Format: "", Required: false},
 			{Name: "description", Location: "body", Description: "Updated short merchant-defined description shown in SumUp tools and reporting.", Type: "string", Format: "", Required: false},
+			{Name: "valid_until", Location: "body", Description: "Updated expiration timestamp. The checkout must be processed before this moment, otherwise it becomes unusable.", Type: "string", Format: "", Required: false},
 		}},
 	},
 	{

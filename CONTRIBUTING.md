@@ -56,7 +56,8 @@ VERSION=v0.1.0 make generate-codesamples
 
 Use the CLI version the samples describe. The generator creates a sample for
 each named request body example. Operations without named examples get one
-default sample.
+default sample. The generator uses individual flags when they represent the
+entire request body. Otherwise it keeps the complete JSON example in `--body`.
 
 Named samples use an ID such as `CreateCheckout.HostedCheckout`. The
 `operationId` field holds the operation ID, and `example` holds the example name.

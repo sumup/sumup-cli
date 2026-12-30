@@ -11,6 +11,14 @@ import (
 	"github.com/sumup/sumup-cli/internal/app"
 )
 
+const bodyFieldsKey = "sumup.body-fields"
+
+// BodyFields returns the request body fields exposed as flags on cmd.
+func BodyFields(cmd *cli.Command) []apicommands.Parameter {
+	fields, _ := cmd.Metadata[bodyFieldsKey].([]apicommands.Parameter)
+	return fields
+}
+
 func availableBodyFields(body *apicommands.RequestBody, used map[string]bool) []apicommands.Parameter {
 	counts := make(map[string]int, len(body.Fields))
 	for _, field := range body.Fields {
