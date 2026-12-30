@@ -162,28 +162,56 @@ command works offline and writes JSON to stdout.
 sumup events types
 ```
 
-## Listen to Webhook Events
+## Test Webhook Events Locally
 
-Use a SumUp bearer credential that can read events for the selected merchant.
-The CLI connects to the SumUp socket gateway and prints one JSON object per
-line, with or without `--json`.
+Print an example from the installed OpenAPI specification. Each invocation
+assigns a new event ID and timestamp. The resource is an example, so the command
+works offline and creates no payment.
 
 ```bash
-sumup events listen
+sumup events trigger checkouts.paid
 ```
 
-Use `--merchant-code M123ABCD` to select a merchant explicitly. Filter events or
-forward them to a local handler:
+To test a receiver, generate a signing secret in your current shell. Use this
+secret only for local testing. Never use a deployed destination's secret.
+
+```bash
+export SUMUP_CLI_EVENT_SECRET="$(sumup events generate-secret)"
+```
+
+Start your receiver in the same shell with `SUMUP_EVENT_SECRET` set to the
+value of `SUMUP_CLI_EVENT_SECRET`. Forward an example to its local URL.
+
+```bash
+sumup events trigger checkouts.paid --forward-to http://localhost:8080/events
+```
+
+The CLI signs the POST body and sends `X-SumUp-Webhook-Signature` in the same
+format as an event destination. A non-2xx response makes the trigger command
+fail. Use a sandbox event if your handler needs to fetch the resource.
+
+## Listen to Webhook Events
+
+Use a credential that can read events for the selected merchant. You can listen
+without registering an HTTP destination. Start listening before you perform
+the action that generates the event.
+
+```bash
+sumup events listen --events checkouts.paid
+```
+
+Use `--merchant-code M123ABCD` to select a merchant explicitly. Omit `--events`
+to receive all event types. To forward live events, set up the local signing
+secret and receiver as above.
 
 ```bash
 sumup events listen --events members.created,members.deleted \
-  --forward-to http://localhost:3000/webhooks
+  --forward-to http://localhost:8080/events
 ```
 
-Forwarded POST requests contain the event JSON and are unsigned. The CLI
-reconnects after temporary disconnects and reports possible gaps. The stream
-delivers live events while connected. An event type appears in the stream only
-if an active webhook destination on the same merchant subscribes to it.
+The CLI prints one JSON object per line. It reports failed local deliveries
+without retrying them and continues listening. The stream reconnects after
+temporary disconnects and warns about possible gaps. Missed events aren't replayed.
 
 ## Use Output in Scripts
 

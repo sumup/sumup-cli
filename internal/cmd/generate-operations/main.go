@@ -87,7 +87,10 @@ type openAPIRequestBody struct {
 	Description string `json:"description"`
 	Required    bool   `json:"required"`
 	Content     map[string]struct {
-		Schema json.RawMessage `json:"schema"`
+		Schema   json.RawMessage `json:"schema"`
+		Examples map[string]struct {
+			Value json.RawMessage `json:"value"`
+		} `json:"examples"`
 	} `json:"content"`
 }
 
@@ -375,10 +378,19 @@ func renderCatalog(document *openAPIDocument, source string, spec []byte, operat
 
 	output.WriteString("\nvar EventTypes = []EventType{\n")
 	for _, name := range slices.Sorted(maps.Keys(document.Webhooks)) {
-		if webhook := document.Webhooks[name].Post; webhook != nil {
-			fmt.Fprintf(&output, "\t{Name: %q, Description: %q, ObjectType: %q},\n",
-				name, strings.TrimSpace(webhook.Description), webhook.ObjectType)
+		webhook := document.Webhooks[name].Post
+		if webhook == nil {
+			continue
 		}
+		object, err := document.exampleObject(name, webhook.RequestBody)
+		if err != nil {
+			return nil, fmt.Errorf("read example for %s: %w", name, err)
+		}
+		fmt.Fprintf(&output, "\t{Name: %q, Description: %q, ObjectType: %q", name, strings.TrimSpace(webhook.Description), webhook.ObjectType)
+		if len(object) > 0 {
+			fmt.Fprintf(&output, ", ExampleObject: []byte(%q)", object)
+		}
+		output.WriteString("},\n")
 	}
 	output.WriteString("}\n")
 
@@ -409,4 +421,34 @@ func renderParameters(output *bytes.Buffer, parameters []parameter) {
 		output.WriteString("},\n")
 	}
 	output.WriteString("}")
+}
+
+// Keep only the resource reference. Each trigger gets a fresh ID and timestamp.
+func (document *openAPIDocument) exampleObject(name string, raw json.RawMessage) ([]byte, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	body, err := decodeReference[openAPIRequestBody](raw, "#/components/requestBodies/", document.Components.RequestBodies)
+	if err != nil {
+		return nil, err
+	}
+	examples := body.Content["application/json"].Examples
+	for _, key := range slices.Sorted(maps.Keys(examples)) {
+		value := examples[key].Value
+		if len(value) == 0 {
+			continue
+		}
+		var event struct {
+			Type   string
+			Object map[string]json.RawMessage
+		}
+		if err := json.Unmarshal(value, &event); err != nil {
+			return nil, err
+		}
+		if event.Type != name || event.Object == nil {
+			return nil, fmt.Errorf("invalid event example %q", key)
+		}
+		return json.Marshal(event.Object)
+	}
+	return nil, nil
 }
