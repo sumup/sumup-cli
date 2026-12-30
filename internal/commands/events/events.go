@@ -151,6 +151,9 @@ func (l *eventListener) stream(ctx context.Context, endpoint string, options *we
 		if response == nil {
 			return true, fmt.Errorf("connect to event stream: %w", err)
 		}
+		if !errors.Is(err, websocket.ErrBadStatus) {
+			return false, errors.New("invalid WebSocket handshake from event stream")
+		}
 		code := response.StatusCode
 		switch code {
 		case http.StatusUnauthorized:

@@ -27,28 +27,37 @@ func TestEventsListen(t *testing.T) {
 	t.Run("quiet keeps event output and warnings", func(t *testing.T) {
 		testEventsListen(t, true)
 	})
-	t.Run("rejects an unauthorized credential", func(t *testing.T) {
-		isolateCommandConfig(t)
-		useHTTPTransport(t, roundTripFunc(func(request *http.Request) (*http.Response, error) {
-			assert.Empty(t, request.URL.RawQuery)
-			return &http.Response{
-				StatusCode: http.StatusUnauthorized,
-				Status:     "401 Unauthorized",
-				Body:       io.NopCloser(strings.NewReader("")),
-			}, nil
-		}))
+	for _, tc := range []struct {
+		name    string
+		status  int
+		message string
+	}{
+		{"rejects an unauthorized credential", http.StatusUnauthorized, "HTTP 401"},
+		{"rejects an invalid WebSocket handshake", http.StatusSwitchingProtocols, "invalid WebSocket handshake"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			isolateCommandConfig(t)
+			useHTTPTransport(t, roundTripFunc(func(request *http.Request) (*http.Response, error) {
+				assert.Empty(t, request.URL.RawQuery)
+				return &http.Response{
+					StatusCode: tc.status,
+					Status:     http.StatusText(tc.status),
+					Body:       io.NopCloser(strings.NewReader("")),
+				}, nil
+			}))
 
-		var stdout, stderr bytes.Buffer
-		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
-		defer cancel()
-		code := commands.Run(ctx, []string{
-			"sumup", "--api-key", "test-key", "events", "listen", "--merchant-code", "M123ABCD",
-		}, nil, &stdout, &stderr)
-		require.NotZero(t, code)
-		assert.Contains(t, stderr.String(), "HTTP 401")
-		assert.NotContains(t, stderr.String(), "Reconnecting")
-		assert.Empty(t, stdout.String())
-	})
+			var stdout, stderr bytes.Buffer
+			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+			defer cancel()
+			code := commands.Run(ctx, []string{
+				"sumup", "--api-key", "test-key", "events", "listen", "--merchant-code", "M123ABCD",
+			}, nil, &stdout, &stderr)
+			require.NotZero(t, code)
+			assert.Contains(t, stderr.String(), tc.message)
+			assert.NotContains(t, stderr.String(), "Reconnecting")
+			assert.Empty(t, stdout.String())
+		})
+	}
 }
 
 func testEventsListen(t *testing.T, quiet bool) {
