@@ -21,6 +21,15 @@ func bodyFlags(root map[string]any) []parameter {
 		property, _ := properties[name].(map[string]any)
 		schema := bodyFlagSchema(property, defs)
 		kind, _ := schema["type"].(string)
+		// A flag can supply the non-null value. Explicit null still needs --body.
+		if types, ok := schema["type"].([]any); ok && len(types) == 2 {
+			switch {
+			case types[0] == "null":
+				kind, _ = types[1].(string)
+			case types[1] == "null":
+				kind, _ = types[0].(string)
+			}
+		}
 		description, _ := property["description"].(string)
 		if description == "" {
 			description, _ = schema["description"].(string)

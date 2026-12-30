@@ -81,6 +81,7 @@ func command(name string, operation apicommands.Operation) *cli.Command {
 	var fields []apicommands.Parameter
 	if operation.RequestBody != nil {
 		fields = availableBodyFields(operation.RequestBody, flags)
+		cmd.Metadata = map[string]any{bodyFieldsKey: fields}
 		for _, field := range fields {
 			if field.Required && field.Name != "merchant_code" {
 				field.Description = strings.TrimSpace(field.Description + " Required when using individual body flags.")

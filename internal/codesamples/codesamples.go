@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/urfave/cli/v3"
@@ -226,11 +227,15 @@ func buildInvocation(document *openAPIDocument, bound boundCommand, example oper
 		if example.body == nil && !example.bodyProvided {
 			return commandInvocation{}, errors.New("no sample for required JSON body")
 		}
-		encoded, err := json.Marshal(example.body)
-		if err != nil {
-			return commandInvocation{}, fmt.Errorf("encode sample body: %w", err)
+		flags := bodyFlags(api.BodyFields(bound.command), example.body)
+		if len(flags) == 0 {
+			encoded, err := json.Marshal(example.body)
+			if err != nil {
+				return commandInvocation{}, fmt.Errorf("encode sample body: %w", err)
+			}
+			flags = []sampleFlag{{"--body", string(encoded)}}
 		}
-		invocation.flags = append(invocation.flags, sampleFlag{"--body", string(encoded)})
+		invocation.flags = append(invocation.flags, flags...)
 	}
 	if slices.ContainsFunc(bound.command.Flags, func(flag cli.Flag) bool {
 		return slices.Contains(flag.Names(), "force")
@@ -238,6 +243,80 @@ func buildInvocation(document *openAPIDocument, bound boundCommand, example oper
 		invocation.flags = append(invocation.flags, sampleFlag{"--force"})
 	}
 	return invocation, nil
+}
+
+// The CLI cannot combine --body and field flags. Only use flags when they
+// represent the entire example, in the same order as the command help.
+func bodyFlags(fields []apicommands.Parameter, body any) []sampleFlag {
+	object, _ := body.(map[string]any)
+	var flags []sampleFlag
+	remaining := len(object)
+	for _, field := range fields {
+		value, ok := object[field.Name]
+		if !ok {
+			if field.Required {
+				return nil
+			}
+			continue
+		}
+		remaining--
+		name := "--" + api.ParameterName(field)
+		values := bodyValues(field, value)
+		if len(values) == 0 {
+			return nil
+		}
+		for _, text := range values {
+			if strings.ContainsRune(text, 0) || (len(field.Enum) > 0 && !slices.Contains(field.Enum, text)) {
+				return nil
+			}
+			if field.Type == "boolean" {
+				flags = append(flags, sampleFlag{name + "=" + text})
+			} else {
+				flags = append(flags, sampleFlag{name, text})
+			}
+		}
+	}
+	if remaining != 0 {
+		return nil
+	}
+	return flags
+}
+
+func bodyValues(field apicommands.Parameter, value any) []string {
+	switch v := value.(type) {
+	case string:
+		if field.Type == "string" && (field.Name != "merchant_code" || (v != "" && strings.TrimSpace(v) == v)) {
+			return []string{v}
+		}
+	case bool:
+		if field.Type == "boolean" {
+			return []string{strconv.FormatBool(v)}
+		}
+	case int, float64, json.Number:
+		text := fmt.Sprint(v)
+		if field.Type == "number" {
+			return []string{text}
+		}
+		if field.Type == "integer" {
+			if _, err := strconv.ParseInt(text, 10, 64); err == nil {
+				return []string{text}
+			}
+		}
+	case []any:
+		if field.Type != "array" || field.ItemType != "string" {
+			return nil
+		}
+		values := make([]string, len(v))
+		for i, item := range v {
+			text, ok := item.(string)
+			if !ok {
+				return nil
+			}
+			values[i] = text
+		}
+		return values
+	}
+	return nil
 }
 
 func sampleParameter(document *openAPIDocument, example operationExample, name, location string) []string {

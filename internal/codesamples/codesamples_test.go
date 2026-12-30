@@ -52,20 +52,24 @@ func TestGenerate(t *testing.T) {
 
 	createCheckout := sampleByID(t, catalog.Samples, "CreateCheckout.Checkout")
 	assert.Equal(t, "Checkout", createCheckout.Example)
-	assert.Contains(t, sampleByID(t, catalog.Samples, "CreateCheckout.HostedCheckout").Source, `"hosted_checkout":{"enabled":true}`)
-	assert.NotContains(t, createCheckout.Source, "hosted_checkout")
-	assert.Contains(t, createCheckout.Source, `--body '{"amount":10.1,`)
-	assert.Contains(t, createCheckout.Source, `"checkout_reference":"f00a8f74-b05d-4605-bd73-2a901bae5802"`)
-	assert.Contains(t, createCheckout.Source, `"merchant_code":"MH4H92C7"`)
+	assert.NotContains(t, createCheckout.Source, "--body")
+	assert.Contains(t, createCheckout.Source, "--amount '10.1'")
+	assert.Contains(t, createCheckout.Source, "--checkout-reference 'f00a8f74-b05d-4605-bd73-2a901bae5802'")
+	assert.Contains(t, createCheckout.Source, "--merchant-code 'MH4H92C7'")
+	assert.Contains(t, createCheckout.Source, "--valid-until '2030-12-31T23:59:59Z'")
+	hosted := sampleByID(t, catalog.Samples, "CreateCheckout.HostedCheckout")
+	assert.Contains(t, hosted.Source, "--body ")
+	assert.Contains(t, hosted.Source, `"hosted_checkout":{"enabled":true}`)
+	assert.NotContains(t, hosted.Source, "--amount")
 	assert.Contains(t, sampleByID(t, catalog.Samples, "GetPerson").Source, "sumup merchants persons get 'pers_5AKFHN2KSK8D3TS79DJE3P3A2Z'")
-	assert.Contains(t, sampleByID(t, catalog.Samples, "UpdateCheckout").Source, `"description":"Updated purchase"`)
+	assert.Contains(t, sampleByID(t, catalog.Samples, "UpdateCheckout").Source, "--description 'Updated purchase'")
 	assert.Contains(t, sampleByID(t, catalog.Samples, "CreateReaderCheckout").Source, "sumup readers checkout create")
 	assert.Contains(t, sampleByID(t, catalog.Samples, "CreateGoReaderCheckout").Source, "sumup readers create-go-checkout")
 	assert.Contains(t, sampleByID(t, catalog.Samples, "CreateMerchantMember").Source, "sumup members create")
 	assert.NotContains(t, sampleByID(t, catalog.Samples, "CreateMerchantMember").Source, "members invite")
-	assert.Contains(t, sampleByID(t, catalog.Samples, "UpdateMerchantMember").Source, `--body '{"roles":["role_manager"]}'`)
+	assert.Contains(t, sampleByID(t, catalog.Samples, "UpdateMerchantMember").Source, "--roles 'role_manager'")
 	assert.Equal(t, "# not supported", sampleByID(t, catalog.Samples, "ProcessCheckout.ProcessToken").Source)
-	assert.Contains(t, sampleByID(t, catalog.Samples, "CreateMerchantToken").Source, `"actions":["checkout"]`)
+	assert.Contains(t, sampleByID(t, catalog.Samples, "CreateMerchantToken").Source, "--actions 'checkout'")
 	assert.Contains(t, sampleByID(t, catalog.Samples, "UpdateReaderSettings").Source, `"menu_lock":{"enabled":true`)
 	assert.Contains(t, sampleByID(t, catalog.Samples, "GetTransactionV2.1").Source, "--id ")
 
@@ -101,11 +105,25 @@ func TestGenerateWithSpecIncludesFullAndPartialRefunds(t *testing.T) {
 	partial := sampleByID(t, catalog.Samples, "RefundTransaction.PartialRefund")
 	assert.NotContains(t, full.Source, "--body")
 	assert.Contains(t, full.Source, "--force")
-	assert.Contains(t, partial.Source, `--body '{"amount":2442}'`)
+	assert.Contains(t, partial.Source, "--amount '2442'")
 	assert.Contains(t, partial.Source, "--force")
 	assert.Equal(t, "examples-preview", catalog.OpenAPIVersion)
 	assert.Equal(t, "FullRefund", full.Example)
 	assert.Equal(t, "PartialRefund", partial.Example)
+}
+
+func TestBodyFlags(t *testing.T) {
+	t.Parallel()
+	fields := []apicommands.Parameter{
+		{Name: "enabled", Type: "boolean"},
+		{Name: "roles", Type: "array", ItemType: "string"},
+	}
+	flags := bodyFlags(fields, map[string]any{"enabled": false, "roles": []any{"viewer", "editor"}})
+	assert.Equal(t, []sampleFlag{{"--enabled=false"}, {"--roles", "viewer"}, {"--roles", "editor"}}, flags)
+
+	// Omitting an explicit null or an empty list would change an update.
+	assert.Nil(t, bodyFlags(fields, map[string]any{"enabled": nil, "roles": []any{"viewer"}}))
+	assert.Nil(t, bodyFlags(fields, map[string]any{"enabled": false, "roles": []any{}}))
 }
 
 func TestGenerateDeterministic(t *testing.T) {
