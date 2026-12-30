@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/sumup/sumup-cli/compare/v0.11.0...v0.12.0) (2026-12-30)
+
+
+### Features
+
+* **samples:** prefer flags for simple request bodies ([#239](https://github.com/sumup/sumup-cli/issues/239)) ([8437e8f](https://github.com/sumup/sumup-cli/commit/8437e8f87b2ca114fc1d039759dcaa9459f32e86))
+
 ## [0.11.0](https://github.com/sumup/sumup-cli/compare/v0.10.0...v0.11.0) (2026-12-30)
 
 
