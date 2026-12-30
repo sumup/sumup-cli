@@ -64,6 +64,7 @@ func testEventsListen(t *testing.T, quiet bool) {
 	t.Helper()
 	t.Setenv("SUMUP_API_KEY", "test-key")
 	t.Setenv("SUMUP_MERCHANT_CODE", "M123ABCD")
+	t.Setenv("SUMUP_CLI_EVENT_SECRET", "local-test-only")
 	isolateCommandConfig(t)
 
 	const event = `{"id": "event_123", "type": "members.created", "extra": {"available": true}}`
@@ -118,6 +119,7 @@ func testEventsListen(t *testing.T, quiet bool) {
 		body, err := io.ReadAll(r.Body)
 		assert.NoError(t, err)
 		assert.Equal(t, event, string(body))
+		assert.NotEmpty(t, r.Header.Get("X-SumUp-Webhook-Signature"))
 		if deliveries.Add(1) == 1 {
 			w.WriteHeader(http.StatusBadRequest)
 			return

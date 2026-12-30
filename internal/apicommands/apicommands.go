@@ -63,9 +63,10 @@ type Operation struct {
 
 // EventType describes a webhook documented in the pinned OpenAPI spec.
 type EventType struct {
-	Name        string `json:"name"`
-	Description string `json:"description,omitempty"`
-	ObjectType  string `json:"object_type,omitempty"`
+	Name          string          `json:"name"`
+	Description   string          `json:"description,omitempty"`
+	ObjectType    string          `json:"object_type,omitempty"`
+	ExampleObject json.RawMessage `json:"-"`
 }
 
 // Lookup returns the generated operation with the given OpenAPI operation ID.

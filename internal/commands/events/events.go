@@ -1,7 +1,6 @@
 package events
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -23,13 +22,13 @@ import (
 
 const socketBaseURL = "wss://socket.sumup.com"
 
-// NewCommand returns the live events command group.
+// NewCommand returns the events command group.
 func NewCommand() *cli.Command {
 	return &cli.Command{
 		Name:     "events",
 		Aliases:  []string{"webhooks"},
-		Usage:    "Discover and listen to webhook events.",
-		Commands: []*cli.Command{newTypesCommand(), newListenCommand()},
+		Usage:    "Discover, listen to, and test webhook events.",
+		Commands: []*cli.Command{newTypesCommand(), newListenCommand(), newTriggerCommand(), newSecretCommand()},
 	}
 }
 
@@ -37,11 +36,11 @@ func newListenCommand() *cli.Command {
 	return &cli.Command{
 		Name:        "listen",
 		Usage:       "Stream merchant events as newline-delimited JSON and optionally forward them",
-		Description: "Listen until interrupted. Events are only available while connected. Forwarded POST requests contain the event JSON and are unsigned.",
+		Description: "Listen until interrupted. Events are only available while connected. Forwarded requests are signed with SUMUP_CLI_EVENT_SECRET.",
 		Flags: []cli.Flag{
 			app.MerchantFlag("Merchant whose events to listen to."),
 			&cli.StringFlag{Name: "events", Usage: "Comma-separated event types. Defaults to all types."},
-			&cli.StringFlag{Name: "forward-to", Usage: "HTTP or HTTPS URL to POST each event to."},
+			forwardFlag(),
 		},
 		Action: listen,
 	}
@@ -69,22 +68,18 @@ func listen(ctx context.Context, cmd *cli.Command) error {
 		stream += "?" + url.Values{"types": {types}}.Encode()
 	}
 
-	var forward *url.URL
-	if target := cmd.String("forward-to"); target != "" {
-		forward, err = forwardURL(target)
-		if err != nil {
-			return fmt.Errorf("invalid --forward-to: %w", err)
-		}
+	forward, err := newForwarder(cmd)
+	if err != nil {
+		return err
 	}
 
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
 	listener := eventListener{
-		output:     appCtx.Output,
-		status:     appCtx.StatusOutput,
-		notices:    app.NoticeWriter(cmd),
-		forward:    forward,
-		httpClient: &http.Client{Timeout: 3 * time.Second, CheckRedirect: refuseRedirect},
+		output:  appCtx.Output,
+		notices: app.NoticeWriter(cmd),
+		status:  appCtx.StatusOutput,
+		forward: forward,
 	}
 	dialClient := *http.DefaultClient
 	dialClient.Timeout = 10 * time.Second
@@ -117,25 +112,15 @@ func listen(ctx context.Context, cmd *cli.Command) error {
 	return nil
 }
 
-func forwardURL(value string) (*url.URL, error) {
-	u, err := url.Parse(value)
-	if err != nil || u.Hostname() == "" || u.User != nil || u.Fragment != "" ||
-		(u.Scheme != "http" && u.Scheme != "https") {
-		return nil, errors.New("expected an absolute HTTP or HTTPS URL without credentials or a fragment")
-	}
-	return u, nil
-}
-
 func refuseRedirect(*http.Request, []*http.Request) error {
 	return http.ErrUseLastResponse
 }
 
 type eventListener struct {
-	output     io.Writer
-	status     io.Writer
-	notices    io.Writer
-	forward    *url.URL
-	httpClient *http.Client
+	output  io.Writer
+	status  io.Writer
+	notices io.Writer
+	forward *forwarder
 }
 
 type streamFrame struct {
@@ -193,28 +178,9 @@ func (l *eventListener) stream(ctx context.Context, endpoint string, options *we
 			return false, fmt.Errorf("write event: %w", err)
 		}
 		if l.forward != nil {
-			if err := l.post(ctx, frame.Event); err != nil && ctx.Err() == nil {
+			if err := l.forward.post(ctx, frame.Event); err != nil && ctx.Err() == nil {
 				_ = message.Warn(l.status, "Forwarding failed: %v", err)
 			}
 		}
 	}
-}
-
-func (l *eventListener) post(ctx context.Context, event json.RawMessage) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, l.forward.String(), bytes.NewReader(event))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := l.httpClient.Do(req)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("handler returned HTTP %d", resp.StatusCode)
-	}
-	_ = message.Success(l.notices, "Forwarded event (HTTP %d).", resp.StatusCode)
-	return nil
 }
